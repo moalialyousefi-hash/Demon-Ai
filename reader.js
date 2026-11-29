@@ -118,54 +118,61 @@ async function clickText(page, targetLower, exact = false) {
   return false;
 }
 async function loginToReader(page, school, username, password, isMicrosoft) {
-  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 25000 });
-  await new Promise(r => setTimeout(r, 1200));
+  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await new Promise(r => setTimeout(r, 1500));
 
-  // Dismiss cookies if shown
-  await page.evaluate(() => {
+  const dismiss = () => page.evaluate(() => {
     for (const el of document.querySelectorAll("button, a")) {
       const t = (el.innerText || "").trim().toLowerCase();
       if (t === "accept all" || t === "accept cookies" || t === "accept") { el.click(); break; }
     }
   }).catch(() => {});
 
-  // Click Student Login / Log in if on landing page
+  await dismiss();
   await clickText(page, "student login", false) || await clickText(page, "log in", false);
-  await new Promise(r => setTimeout(r, 1200));
 
-  const schoolInput = await page.$("input[placeholder*='school' i], input[type='search'], input[type='text']");
+  // Wait for Sparx SSO school input to render
+  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 12000 }).catch(() => null);
   if (schoolInput) {
+    await dismiss();
     await schoolInput.click({ clickCount: 3 });
     await page.keyboard.type(school, { delay: 35 });
-    await new Promise(r => setTimeout(r, 900));
+    await new Promise(r => setTimeout(r, 1000));
     await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 600));
     await clickText(page, "continue", false) || await clickText(page, "next", false);
     await new Promise(r => setTimeout(r, 1200));
   }
 
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll("button, a")) {
-      const t = (el.innerText || "").trim().toLowerCase();
-      if (t === "accept all" || t === "accept cookies" || t === "accept") { el.click(); break; }
-    }
-  }).catch(() => {});
+  await dismiss();
 
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
-    await new Promise(r => setTimeout(r, 1500));
-    const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { timeout: 10000 }).catch(() => null);
+    const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { visible: true, timeout: 12000 }).catch(() => null);
     if (msEmail) { await msEmail.type(username, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
-    const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { timeout: 10000 }).catch(() => null);
-    if (msPass) { await msPass.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1800)); }
+    const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { visible: true, timeout: 12000 }).catch(() => null);
+    if (msPass) { await msPass.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2000)); }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
-    await new Promise(r => setTimeout(r, 2000));
   } else {
-    const userInp = await page.waitForSelector("input[type='text'], input[name='username']", { timeout: 8000 }).catch(() => null);
+    const passInp = await page.waitForSelector("input[type='password']", { visible: true, timeout: 12000 });
+    const userInp = await page.$("input[type='text'], input[name='username']");
     if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 30 }); }
-    const passInp = await page.waitForSelector("input[type='password']", { timeout: 8000 }).catch(() => null);
-    if (passInp) { await passInp.click({ clickCount: 3 }); await passInp.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2000)); }
+    await passInp.click({ clickCount: 3 });
+    await passInp.type(password, { delay: 30 });
+    await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
   }
+
+  // Wait until Sparx Reader bookshelf/library loads
+  for (let i = 0; i < 20; i++) {
+    await new Promise(r => setTimeout(r, 800));
+    await dismiss();
+    const onReader = await page.evaluate(() => {
+      const t = (document.body?.innerText || "").toLowerCase();
+      return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ");
+    }).catch(() => false);
+    if (onReader) return;
+  }
+  throw new Error("Could not reach Sparx Reader bookshelf after login");
 }
 
 async function runReaderInDM(user, session, getFastBrowser) {
@@ -174,7 +181,7 @@ async function runReaderInDM(user, session, getFastBrowser) {
   const srpTarget = mins * 10;
   let srpGained = 0;
   const startTs = Date.now();
-  const dmMsg = await user.send(buildReaderProgress(session, "Connecting to Sparx Reader...", 0, 0, srpTarget));
+  const dmMsg = await user.send(buildReaderProgress(session, "Logging into Sparx Reader...", 0, 0, srpTarget));
   let browser, page;
   try {
     browser = await getFastBrowser();
@@ -182,46 +189,61 @@ async function runReaderInDM(user, session, getFastBrowser) {
     page = await ctx.newPage();
     await loginToReader(page, session.school, session.username, session.password, session.isMicrosoft);
 
+    await dmMsg.edit(buildReaderProgress(session, "Opening book...", Math.floor((Date.now() - startTs) / 1000), 0, srpTarget));
     if (session.selectedBookTitle && session.selectedBookTitle !== "Continue Current Book") {
       await clickText(page, session.selectedBookTitle.toLowerCase(), false);
       await new Promise(r => setTimeout(r, 1500));
     }
-    await clickText(page, "continue reading", false) || await clickText(page, "start reading", false) || await clickText(page, "read", true);
-    await new Promise(r => setTimeout(r, 1500));
+    await clickText(page, "continue reading", false) || await clickText(page, "start reading", false) || await clickText(page, "resume", false) || await clickText(page, "read", true);
+    await new Promise(r => setTimeout(r, 1800));
 
     const endTime = startTs + mins * 60 * 1000;
     while (Date.now() < endTime) {
       const elapsedSec = Math.floor((Date.now() - startTs) / 1000);
-      const pageStats = await page.evaluate(() => {
+      const state = await page.evaluate(() => {
         const txt = document.body?.innerText || "";
+        const lower = txt.toLowerCase();
         const srpMatch = txt.match(/(\d+)\s*SRP/i);
         const words = txt.split(/\s+/).filter(Boolean).length;
-        const isQuiz = txt.toLowerCase().includes("question") && document.querySelectorAll("button").length >= 4;
+        const isQuiz = (lower.includes("question") || lower.includes("what ") || lower.includes("why ") || lower.includes("who ") || lower.includes("how ")) &&
+                       (lower.includes("check") || document.querySelectorAll("button").length >= 4);
         return { srp: srpMatch ? Number(srpMatch.at(1)) : null, words, isQuiz };
-      }).catch(() => ({ srp: null, words: 180, isQuiz: false }));
+      }).catch(() => ({ srp: null, words: 150, isQuiz: false }));
 
-      if (pageStats.srp !== null && pageStats.srp > srpGained) srpGained = pageStats.srp;
+      if (state.srp !== null && state.srp > srpGained) srpGained = state.srp;
 
-      if (pageStats.isQuiz) {
-        await dmMsg.edit(buildReaderProgress(session, "Answering comprehension check...", elapsedSec, srpGained, srpTarget)).catch(() => {});
+      if (state.isQuiz) {
+        await dmMsg.edit(buildReaderProgress(session, "Answering comprehension question...", elapsedSec, srpGained, srpTarget)).catch(() => {});
         const shot = await page.screenshot({ encoding: "base64" });
         const orKey = (process.env.OPENROUTER_API_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-")) || "").trim();
         if (orKey) {
           const res = await fetch("https://openrouter.ai", {
             method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + orKey },
-            body: JSON.stringify({ models: ["qwen/qwen2.5-vl-72b-instruct:free", "openrouter/free"], messages: [{ role: "user", content: [{ type: "text", text: "Reply ONLY with the exact option text to click." }, { type: "image_url", image_url: { url: "data:image/png;base64," + shot } }] }], max_tokens: 120, temperature: 0 })
+            body: JSON.stringify({
+              models: ["qwen/qwen2.5-vl-72b-instruct:free", "openrouter/free"],
+              messages: [{ role: "user", content: [{ type: "text", text: "Sparx Reader question: reply ONLY with the exact answer button text to click." }, { type: "image_url", image_url: { url: "data:image/png;base64," + shot } }] }],
+              max_tokens: 120, temperature: 0
+            })
           });
           const data = await res.json().catch(() => ({}));
           const choice = (data.choices?.at(0)?.message?.content || "").trim().replace(/^["]+|["]+$/g, "");
-          if (choice) { await clickText(page, choice.toLowerCase(), false); await new Promise(r => setTimeout(r, 800)); await clickText(page, "submit", true) || await clickText(page, "next", true) || await clickText(page, "continue", true); }
+          if (choice) {
+            await clickText(page, choice.toLowerCase(), false);
+            await new Promise(r => setTimeout(r, 800));
+            await clickText(page, "submit", false) || await clickText(page, "next", false) || await clickText(page, "continue", false);
+          }
         }
-        srpGained += 25;
+        srpGained += 20;
       } else {
-        const waitMs = Math.max(5000, Math.min(45000, Math.round(((pageStats.words || 150) / wpm) * 60000)));
+        const waitMs = Math.max(6000, Math.min(40000, Math.round(((state.words || 140) / wpm) * 60000)));
         await dmMsg.edit(buildReaderProgress(session, "Reading at " + wpm + " WPM...", elapsedSec, srpGained, srpTarget)).catch(() => {});
         await new Promise(r => setTimeout(r, waitMs));
-        const turned = await clickText(page, "next page", false) || await clickText(page, "next", true) || await clickText(page, "continue", true);
-        if (!turned) await page.keyboard.press("ArrowRight").catch(() => {});
+        const clicked = await clickText(page, "i have read", false) ||
+                        await clickText(page, "answer question", false) ||
+                        await clickText(page, "next page", false) ||
+                        await clickText(page, "continue", false) ||
+                        await clickText(page, "next", true);
+        if (!clicked) await page.keyboard.press("ArrowRight").catch(() => {});
         srpGained += Math.max(5, Math.round((waitMs / 60000) * 10));
       }
       await new Promise(r => setTimeout(r, 1200));
