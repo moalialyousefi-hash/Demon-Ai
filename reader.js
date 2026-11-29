@@ -128,11 +128,19 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     }
   }).catch(() => {});
 
-  await dismiss();
-  await clickText(page, "student login", false) || await clickText(page, "log in", false);
+  const isLoggedIn = () => page.evaluate(() => {
+    const t = (document.body?.innerText || "").toLowerCase();
+    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ");
+  }).catch(() => false);
 
-  // Wait for Sparx SSO school input to render
-  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 12000 }).catch(() => null);
+  await dismiss();
+  if (await isLoggedIn()) return;
+
+  await clickText(page, "student login", false) || await clickText(page, "log in", false);
+  await new Promise(r => setTimeout(r, 1200));
+  if (await isLoggedIn()) return;
+
+  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
@@ -141,10 +149,11 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     await clickText(page, school.toLowerCase(), false);
     await new Promise(r => setTimeout(r, 600));
     await clickText(page, "continue", false) || await clickText(page, "next", false);
-    await new Promise(r => setTimeout(r, 1200));
+    await new Promise(r => setTimeout(r, 1500));
   }
 
   await dismiss();
+  if (await isLoggedIn()) return;
 
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
@@ -154,25 +163,31 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     if (msPass) { await msPass.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2000)); }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
   } else {
-    const passInp = await page.waitForSelector("input[type='password']", { visible: true, timeout: 12000 });
-    const userInp = await page.$("input[type='text'], input[name='username']");
-    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 30 }); }
-    await passInp.click({ clickCount: 3 });
-    await passInp.type(password, { delay: 30 });
-    await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
+    const userInp = await page.waitForSelector("input[type='text'], input[name='username'], input[type='email']", { visible: true, timeout: 10000 }).catch(() => null);
+    if (userInp) {
+      await userInp.click({ clickCount: 3 });
+      await userInp.type(username, { delay: 30 });
+    }
+    let passInp = await page.$("input[type='password']");
+    if (!passInp) {
+      await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
+      passInp = await page.waitForSelector("input[type='password']", { visible: true, timeout: 10000 }).catch(() => null);
+    }
+    if (passInp) {
+      await passInp.click({ clickCount: 3 });
+      await passInp.type(password, { delay: 30 });
+      await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
+    }
   }
 
-  // Wait until Sparx Reader bookshelf/library loads
   for (let i = 0; i < 20; i++) {
     await new Promise(r => setTimeout(r, 800));
     await dismiss();
-    const onReader = await page.evaluate(() => {
-      const t = (document.body?.innerText || "").toLowerCase();
-      return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ");
-    }).catch(() => false);
-    if (onReader) return;
+    if (await isLoggedIn()) return;
   }
-  throw new Error("Could not reach Sparx Reader bookshelf after login");
+  const url = page.url();
+  const bodySnippet = await page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")).catch(() => "");
+  throw new Error("Login stuck at " + url + " (" + bodySnippet + ")");
 }
 
 async function runReaderInDM(user, session, getFastBrowser) {
