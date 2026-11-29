@@ -151,14 +151,44 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       page = await browser.newPage();
       await loginToReader(page, school, username, password, isMicrosoft);
       await interaction.editReply('Scanning your Sparx Reader bookshelf...');
-      await new Promise(r => setTimeout(r, 1500));
-      const scraped = await page.evaluate(() => {
-        const text = document.body ? document.body.innerText : "";
-        const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
-        const coverImg = document.querySelector("img[src*='cover'], img[alt*='cover'], main img")?.src || null;
-        const titles = Array.from(document.querySelectorAll("h2, h3, h4")).map(el => (el.innerText || "").trim()).filter(t => t.length > 3 && t.length < 80 && !/sparx reader|library|my books|continue|settings/i.test(t));
-        return { name: m ? m.at(1) : "Student", coverImg, books: [...new Set(titles)].slice(0, 15).map((title, i) => ({ id: "book_" + i, title })) };
-      }).catch(() => ({ name: "Student", books: [] }));
+      let scraped = { name: "Student", coverImg: null, books: [] };
+      for (let attempt = 0; attempt < 8; attempt++) {
+        await new Promise(r => setTimeout(r, 900));
+        scraped = await page.evaluate(() => {
+          const text = document.body ? document.body.innerText : "";
+          const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
+          const found = [];
+          const seen = new Set();
+
+          // 1. Extract book titles & covers from book card images (alt text)
+          for (const img of document.querySelectorAll("img[alt]")) {
+            const alt = (img.getAttribute("alt") || "").trim();
+            if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile/i.test(alt) && !seen.has(alt.toLowerCase())) {
+              seen.add(alt.toLowerCase());
+              found.push({ title: alt, cover: img.src || null });
+            }
+          }
+
+          // 2. Extract titles from headings, aria-labels, or cards near Resume/Read buttons
+          for (const el of document.querySelectorAll("h1, h2, h3, h4, [aria-label], [class*='title' i], [class*='book' i]")) {
+            const raw = (el.getAttribute("aria-label") || el.innerText || "").split("\n").at(0).trim();
+            if (
+              raw.length > 2 && raw.length < 85 &&
+              !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |choose|select|welcome|recently/i.test(raw) &&
+              !seen.has(raw.toLowerCase())
+            ) {
+              seen.add(raw.toLowerCase());
+              const cardImg = el.closest("div, li, a, section")?.querySelector("img")?.src || null;
+              found.push({ title: raw, cover: cardImg });
+            }
+          }
+
+          const books = found.slice(0, 15).map((b, i) => ({ id: "book_" + i, title: b.title, cover: b.cover }));
+          const coverImg = books.find(b => b.cover)?.cover || document.querySelector("main img")?.src || null;
+          return { name: m ? m.at(1) : "Student", coverImg, books };
+        }).catch(() => ({ name: "Student", coverImg: null, books: [] }));
+        if (scraped.books.length > 0) break;
+      }
       const books = [{ id: 'current', title: 'Continue Current Book' }, ...scraped.books];
       const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
@@ -489,7 +519,7 @@ const val = interaction.values.at(0);
 session.selectedHwId = val === 'none_completed' ? null : val;
 return await interaction.update(buildSparxDashboard(session));
 }
-if (interaction.customId === 'select_reader_book_menu') { session.selectedBookTitle = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+if (interaction.customId === 'select_reader_book_menu') { session.selectedBookTitle = interaction.values.at(0); const picked = (session.books || []).find(b => b.title === session.selectedBookTitle); if (picked?.cover) session.bookCoverUrl = picked.cover; return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_time_menu') { session.readerTime = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_wpm_menu') { session.readerWpm = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_task_menu') { session.readerTask = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
