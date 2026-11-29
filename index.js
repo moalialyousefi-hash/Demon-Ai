@@ -141,7 +141,33 @@ function buildSparxDashboard(session) {
   return { flags: MessageFlags.IsComponentsV2, components: [dashContainer] };
 }
 
-async function performSparxLogin(interaction, { school, username, password, isMicrosoft }) {
+async function performSparxLogin(interaction, { school, username, password, isMicrosoft, platform = 'maths' }) {
+  if (platform === 'reader') {
+    upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft, platform: 'reader' });
+    let browser, page;
+    try {
+      await interaction.editReply('Connecting to Sparx Reader...');
+      browser = await getFastBrowser();
+      page = await browser.newPage();
+      await loginToReader(page, school, username, password, isMicrosoft);
+      await interaction.editReply('Scanning your Sparx Reader bookshelf...');
+      await new Promise(r => setTimeout(r, 1500));
+      const scraped = await page.evaluate(() => {
+        const text = document.body ? document.body.innerText : "";
+        const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
+        const titles = Array.from(document.querySelectorAll("h2, h3, h4")).map(el => (el.innerText || "").trim()).filter(t => t.length > 3 && t.length < 80 && !/sparx reader|library|my books|continue|settings/i.test(t));
+        return { name: m ? m.at(1) : "Student", books: [...new Set(titles)].slice(0, 15).map((title, i) => ({ id: "book_" + i, title })) };
+      }).catch(() => ({ name: "Student", books: [] }));
+      const books = [{ id: 'current', title: 'Continue Current Book' }, ...scraped.books];
+      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerTask: 'read_and_quiz' };
+      userSessions.set(interaction.user.id, session);
+      saveState();
+      await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
+      return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+    } catch (err) {
+      return await interaction.editReply('Sparx Reader login failed: ' + err.message);
+    } finally { if (page) await page.close().catch(() => {}); }
+  }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
 
   let browser;
@@ -206,7 +232,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     };
     userSessions.set(interaction.user.id, session);
     saveState();
-    await interaction.editReply(buildSparxDashboard(session));
+    await interaction.editReply('✅ Connected!').catch(() => {});
+    await interaction.followUp({ ...buildSparxDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   } catch (err) {
     clearInterval(statusTicker);
     console.error('[LOGIN ERROR]', err);
