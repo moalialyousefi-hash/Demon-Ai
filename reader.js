@@ -70,10 +70,7 @@ function buildReaderDashboard(session) {
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 function buildReaderProgress(session, statusText, elapsedSec, srpGained, srpTarget, extraFiles = []) {
-  const pct = srpTarget > 0 ? Math.min(100, Math.round((srpGained / srpTarget) * 100)) : 0;
-  const filled = Math.round(pct / 10);
-  const bar = "🟩".repeat(filled) + "⬛".repeat(10 - filled);
-  const mins = Math.floor(elapsedSec / 60);
+    const mins = Math.floor(elapsedSec / 60);
   const secs = elapsedSec % 60;
   const wpm = session.readerWpm || "220";
   const bookTitle = session.selectedBookTitle || "Current Book";
@@ -83,8 +80,7 @@ function buildReaderProgress(session, statusText, elapsedSec, srpGained, srpTarg
     "**Account:** `" + (session.isMicrosoft ? "Microsoft" : "Saved") + "` | `" + wpm + " WPM` | `" + (session.studentName || "Student") + "`\n" +
     "**Book:** `" + bookTitle + "`\n" +
     "**Status:** " + statusText + "\n\n" +
-    "**Progress** `" + pct + "%`\n" +
-    bar + "\n\n" +
+    
     "> **Time Spent:** `" + mins + "m " + secs + "s`\n" +
     "> **Time Settings:** `" + wpm + " WPM`\n" +
     "> **SRP Gained:** `" + srpGained + "/" + srpTarget + "`\n\n" +
@@ -120,36 +116,53 @@ async function clickText(page, targetLower, exact = false) {
   return false;
 }
 async function loginToReader(page, school, username, password, isMicrosoft) {
-  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 30000 });
-  await new Promise(r => setTimeout(r, 1500));
-  await clickText(page, "log in", true) || await clickText(page, "student login", true);
+  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 25000 });
   await new Promise(r => setTimeout(r, 1200));
 
-  const schoolInput = await page.$("input[type='search'], input[type='text']");
+  // Dismiss cookies if shown
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("button, a")) {
+      const t = (el.innerText || "").trim().toLowerCase();
+      if (t === "accept all" || t === "accept cookies" || t === "accept") { el.click(); break; }
+    }
+  }).catch(() => {});
+
+  // Click Student Login / Log in if on landing page
+  await clickText(page, "student login", false) || await clickText(page, "log in", false);
+  await new Promise(r => setTimeout(r, 1200));
+
+  const schoolInput = await page.$("input[placeholder*='school' i], input[type='search'], input[type='text']");
   if (schoolInput) {
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 45 });
+    await page.keyboard.type(school, { delay: 35 });
     await new Promise(r => setTimeout(r, 900));
     await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 600));
-    await clickText(page, "continue", true) || await clickText(page, "next", true);
+    await new Promise(r => setTimeout(r, 500));
+    await clickText(page, "continue", false) || await clickText(page, "next", false);
     await new Promise(r => setTimeout(r, 1200));
   }
 
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("button, a")) {
+      const t = (el.innerText || "").trim().toLowerCase();
+      if (t === "accept all" || t === "accept cookies" || t === "accept") { el.click(); break; }
+    }
+  }).catch(() => {});
+
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
-    await new Promise(r => setTimeout(r, 2000));
-    const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { timeout: 12000 }).catch(() => null);
-    if (msEmail) { await msEmail.type(username, { delay: 40 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1800)); }
-    const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { timeout: 12000 }).catch(() => null);
-    if (msPass) { await msPass.type(password, { delay: 40 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2200)); }
+    await new Promise(r => setTimeout(r, 1500));
+    const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { timeout: 10000 }).catch(() => null);
+    if (msEmail) { await msEmail.type(username, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
+    const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { timeout: 10000 }).catch(() => null);
+    if (msPass) { await msPass.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1800)); }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
-    await new Promise(r => setTimeout(r, 2500));
+    await new Promise(r => setTimeout(r, 2000));
   } else {
-    const userInp = await page.waitForSelector("input[type='text']", { timeout: 10000 }).catch(() => null);
-    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 40 }); }
-    const passInp = await page.waitForSelector("input[type='password']", { timeout: 10000 }).catch(() => null);
-    if (passInp) { await passInp.click({ clickCount: 3 }); await passInp.type(password, { delay: 40 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2500)); }
+    const userInp = await page.waitForSelector("input[type='text'], input[name='username']", { timeout: 8000 }).catch(() => null);
+    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 30 }); }
+    const passInp = await page.waitForSelector("input[type='password']", { timeout: 8000 }).catch(() => null);
+    if (passInp) { await passInp.click({ clickCount: 3 }); await passInp.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2000)); }
   }
 }
 
