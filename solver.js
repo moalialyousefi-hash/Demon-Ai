@@ -937,4 +937,4 @@ if (page) await page.close().catch(() => {});
 // keep sharedBrowser warm for instant next tab
 }
 }
-module.exports = { loginToSparx, runHomeworkInDM, getFastBrowser };
+module.exports = { loginToSparx, runHomeworkInDM, getFastBrowser, hardenPage };
