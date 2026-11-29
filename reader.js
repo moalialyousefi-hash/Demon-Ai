@@ -27,7 +27,8 @@ function buildReaderDashboard(session) {
         { label: "150 WPM (Careful)", value: "150", default: String(session.readerWpm || "220") === "150" },
         { label: "220 WPM (Normal)", value: "220", default: String(session.readerWpm || "220") === "220" },
         { label: "320 WPM (Fast)", value: "320", default: String(session.readerWpm || "220") === "320" },
-        { label: "450 WPM (Turbo)", value: "450", default: String(session.readerWpm || "220") === "450" }
+        { label: "450 WPM (Turbo)", value: "450", default: String(session.readerWpm || "220") === "450" },
+        { label: "✏️ Custom WPM (Type any speed...)", value: "custom_wpm", default: false }
       ])
   );
 
@@ -45,6 +46,7 @@ function buildReaderDashboard(session) {
 
   const btnRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("run_reader_btn").setLabel("▸ Start Reader").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId("custom_wpm_btn").setLabel("Custom WPM").setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("switch_to_maths_btn").setLabel("Switch to Maths").setStyle(ButtonStyle.Secondary)
   );
 

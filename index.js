@@ -444,7 +444,15 @@ session.showCompleted = !session.showCompleted;
 session.selectedHwId = null;
 return await interaction.update(buildSparxDashboard(session));
 }
-if (interaction.customId === 'run_reader_btn') {
+if (interaction.customId === 'custom_wpm_btn') {
+      const session = userSessions.get(interaction.user.id);
+      const m = new ModalBuilder().setCustomId('custom_wpm_modal').setTitle('Set Custom Reading Speed (WPM)');
+      m.addComponents(new ActionRowBuilder().addComponents(
+        new TextInputBuilder().setCustomId('wpm_input').setLabel('Words Per Minute (e.g. 150 - 800)').setStyle(TextInputStyle.Short).setValue(String(session?.readerWpm || '220')).setRequired(true)
+      ));
+      return await interaction.showModal(m);
+    }
+    if (interaction.customId === 'run_reader_btn') {
       const session = userSessions.get(interaction.user.id);
       if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
       const started = new ContainerBuilder().setAccentColor(0xED4245).addTextDisplayComponents(new TextDisplayBuilder().setContent('### 📖 Sparx Reader started in Direct Messages!'));
@@ -528,7 +536,16 @@ session.speed = interaction.values.at(0);
 return await interaction.update(buildSparxDashboard(session));
 }
 }
-if (interaction.isModalSubmit() && (interaction.customId === 'sparx_login_modal' || interaction.customId === 'ms_login_modal')) {
+if (interaction.isModalSubmit() && interaction.customId === 'custom_wpm_modal') {
+      const session = userSessions.get(interaction.user.id);
+      if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
+      const raw = interaction.fields.getTextInputValue('wpm_input').replace(/[^0-9]/g, '');
+      const wpmNum = Math.max(50, Math.min(2000, Number(raw) || 220));
+      session.readerWpm = String(wpmNum);
+      saveState();
+      return await interaction.update(buildReaderDashboard(session));
+    }
+    if (interaction.isModalSubmit() && (interaction.customId === 'sparx_login_modal' || interaction.customId === 'ms_login_modal')) {
 await interaction.deferReply({ flags: 64 });
 const isMicrosoft = interaction.customId === 'ms_login_modal';
 const school = interaction.fields.getTextInputValue('school_input');
