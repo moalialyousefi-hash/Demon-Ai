@@ -475,7 +475,15 @@ const isMicrosoft = interaction.customId === 'ms_login_modal';
 const school = interaction.fields.getTextInputValue('school_input');
 const username = interaction.fields.getTextInputValue('username_input');
 const password = interaction.fields.getTextInputValue('password_input');
-      const rawVals = interaction.fields.getStringSelectValues ? Array.from(interaction.fields.getStringSelectValues('platform_input') || []) : []; const platform = rawVals.shift() || 'maths'; console.log('[MODAL SUBMIT] platform=' + platform); await performSparxLogin(interaction, { school, username, password, isMicrosoft, platform });
+      let platform = 'maths';
+      try {
+        const f = interaction.fields.getField?.('platform_input') || interaction.fields.fields?.get('platform_input');
+        const arr = f?.values ? Array.from(f.values) : (interaction.fields.getStringSelectValues ? Array.from(interaction.fields.getStringSelectValues('platform_input')) : []);
+        if (arr.length > 0) platform = arr.shift();
+        else if (typeof f?.value === 'string' && f.value) platform = f.value;
+      } catch (e) {}
+      console.log('[MODAL PLATFORM]', platform);
+      await performSparxLogin(interaction, { school, username, password, isMicrosoft, platform });
 }
 } catch (err) {
 console.error('[INTERACTION ERROR]', err);

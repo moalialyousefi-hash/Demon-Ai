@@ -171,15 +171,28 @@ function buildProgressPayload(session, taskTitle, statusText, tasks, extraFiles 
 }
 
 async function dismissCookies(page) {
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll("button, a")) {
-      const t = (el.innerText || "").trim().toLowerCase();
-      if (t === "accept all" || t === "accept cookies" || t === "accept" || t === "got it" || t === "dismiss") {
-        el.click();
-        break;
-      }
-    }
-  }).catch(() => {});
+  const clickAccept = async (ctx) => {
+    await ctx.evaluate(() => {
+      const walk = (root) => {
+        for (const el of root.querySelectorAll('button, a, div[role="button"]')) {
+          const t = (el.innerText || el.textContent || '').trim().toLowerCase();
+          if (t === 'accept all' || t === 'accept cookies' || t === 'accept' || t === 'allow all') {
+            el.click();
+            return true;
+          }
+        }
+        for (const el of root.querySelectorAll('*')) {
+          if (el.shadowRoot && walk(el.shadowRoot)) return true;
+        }
+        return false;
+      };
+      walk(document);
+    }).catch(() => {});
+  };
+  await clickAccept(page);
+  for (const frame of page.frames()) {
+    await clickAccept(frame);
+  }
 }
 
 async function loginToSparxCore(page, school, username, password, isMicrosoft, state) {
