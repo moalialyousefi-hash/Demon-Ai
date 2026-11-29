@@ -155,11 +155,12 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       const scraped = await page.evaluate(() => {
         const text = document.body ? document.body.innerText : "";
         const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
+        const coverImg = document.querySelector("img[src*='cover'], img[alt*='cover'], main img")?.src || null;
         const titles = Array.from(document.querySelectorAll("h2, h3, h4")).map(el => (el.innerText || "").trim()).filter(t => t.length > 3 && t.length < 80 && !/sparx reader|library|my books|continue|settings/i.test(t));
-        return { name: m ? m.at(1) : "Student", books: [...new Set(titles)].slice(0, 15).map((title, i) => ({ id: "book_" + i, title })) };
+        return { name: m ? m.at(1) : "Student", coverImg, books: [...new Set(titles)].slice(0, 15).map((title, i) => ({ id: "book_" + i, title })) };
       }).catch(() => ({ name: "Student", books: [] }));
       const books = [{ id: 'current', title: 'Continue Current Book' }, ...scraped.books];
-      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerTask: 'read_and_quiz' };
+      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
       saveState();
       await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
@@ -490,6 +491,7 @@ return await interaction.update(buildSparxDashboard(session));
 }
 if (interaction.customId === 'select_reader_book_menu') { session.selectedBookTitle = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_time_menu') { session.readerTime = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+    if (interaction.customId === 'select_reader_wpm_menu') { session.readerWpm = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_task_menu') { session.readerTask = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_speed_menu') {
 session.speed = interaction.values.at(0);

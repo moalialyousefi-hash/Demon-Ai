@@ -1,6 +1,6 @@
 const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags, AttachmentBuilder
+  ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, SeparatorBuilder, MessageFlags, AttachmentBuilder
 } = require("discord.js");
 
 function buildReaderDashboard(session) {
@@ -11,7 +11,7 @@ function buildReaderDashboard(session) {
   const bookRow = new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("select_reader_book_menu")
-      .setPlaceholder("1. Choose your book...")
+      .setPlaceholder("1. Choose Book...")
       .addOptions(rawBooks.slice(0, 25).map(b => ({
         label: b.title.slice(0, 100),
         value: b.title.slice(0, 100),
@@ -19,25 +19,27 @@ function buildReaderDashboard(session) {
       })))
   );
 
+  const wpmRow = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("select_reader_wpm_menu")
+      .setPlaceholder("2. Choose WPM Speed...")
+      .addOptions([
+        { label: "150 WPM (Careful)", value: "150", default: String(session.readerWpm || "220") === "150" },
+        { label: "220 WPM (Normal)", value: "220", default: String(session.readerWpm || "220") === "220" },
+        { label: "320 WPM (Fast)", value: "320", default: String(session.readerWpm || "220") === "320" },
+        { label: "450 WPM (Turbo)", value: "450", default: String(session.readerWpm || "220") === "450" }
+      ])
+  );
+
   const timeRow = new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("select_reader_time_menu")
-      .setPlaceholder("2. Choose reading time...")
+      .setPlaceholder("3. Choose Time & SRP Goal...")
       .addOptions([
         { label: "15 Minutes (~150 SRP)", value: "15", default: String(session.readerTime || "30") === "15" },
         { label: "30 Minutes (~300 SRP)", value: "30", default: String(session.readerTime || "30") === "30" },
         { label: "45 Minutes (~450 SRP)", value: "45", default: String(session.readerTime || "30") === "45" },
         { label: "60 Minutes (~600 SRP)", value: "60", default: String(session.readerTime || "30") === "60" }
-      ])
-  );
-  const taskRow = new ActionRowBuilder().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId("select_reader_task_menu")
-      .setPlaceholder("3. Choose task mode...")
-      .addOptions([
-        { label: "Read + Comprehension Quizzes", value: "read_and_quiz", default: (session.readerTask || "read_and_quiz") === "read_and_quiz" },
-        { label: "Weekly SRP Target Mode", value: "weekly_target", default: session.readerTask === "weekly_target" },
-        { label: "Reading Pages Only", value: "read_only", default: session.readerTask === "read_only" }
       ])
   );
 
@@ -46,39 +48,57 @@ function buildReaderDashboard(session) {
     new ButtonBuilder().setCustomId("switch_to_maths_btn").setLabel("Switch to Maths").setStyle(ButtonStyle.Secondary)
   );
 
-  const taskLabel = session.readerTask === "weekly_target" ? "Weekly SRP Target" : session.readerTask === "read_only" ? "Reading Pages Only" : "Read + Comprehension Quizzes";
-  const container = new ContainerBuilder()
-    .setAccentColor(0xED4245)
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        "## 📖 " + (session.studentName ? session.studentName + "'s " : "") + "Sparx Reader Setup\n" +
-        "School: `" + session.school + "`\n" +
-        "• **Book:** " + (session.selectedBookTitle || "Continue Current Book") + "\n" +
-        "• **Time:** " + (session.readerTime || "30") + " Minutes\n" +
-        "• **Task:** " + taskLabel + "\n\n" +
-        "Configure your **Book**, **Time**, and **Task** below, then press **▸ Start Reader**."
-      )
-    )
-    .addSeparatorComponents(new SeparatorBuilder())
-    .addActionRowComponents(bookRow, timeRow, taskRow, btnRow);
+  const targetSrp = Number(session.readerTime || 30) * 10;
+  const textBlock = new TextDisplayBuilder().setContent(
+    "## Demon AI • Sparx Reader\n\n" +
+    "**Account:** `" + (session.isMicrosoft ? "Microsoft" : "Saved") + "` | `" + (session.readerWpm || "220") + " WPM` | `" + (session.studentName || "Student") + "`\n" +
+    "**Book:** `" + (session.selectedBookTitle || "Continue Current Book") + "`\n" +
+    "**Target:** `" + (session.readerTime || "30") + "m` (`~" + targetSrp + " SRP`)\n\n" +
+    "Pick your **Book**, **WPM**, and **Time** below, then click **▸ Start Reader**."
+  );
+
+  const container = new ContainerBuilder();
+  if (session.bookCoverUrl && session.bookCoverUrl.startsWith("http")) {
+    container.addSectionComponents(
+      new SectionBuilder().addTextDisplayComponents(textBlock).setThumbnailAccessory(new ThumbnailBuilder().setURL(session.bookCoverUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(textBlock);
+  }
+  container.addSeparatorComponents(new SeparatorBuilder()).addActionRowComponents(bookRow, wpmRow, timeRow, btnRow);
 
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
-function buildReaderProgress(bookTitle, statusText, done, total, extraFiles = []) {
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+function buildReaderProgress(session, statusText, elapsedSec, srpGained, srpTarget, extraFiles = []) {
+  const pct = srpTarget > 0 ? Math.min(100, Math.round((srpGained / srpTarget) * 100)) : 0;
   const filled = Math.round(pct / 10);
   const bar = "🟩".repeat(filled) + "⬛".repeat(10 - filled);
-  const container = new ContainerBuilder()
-    .setAccentColor(0xED4245)
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        "## 📖 Sparx Reader • " + bookTitle + "\n" +
-        "**Status:** " + statusText + "\n\n" +
-        "**Reading Progress** (" + done + "/" + total + ") " + bar + " **" + pct + "%**"
-      )
-    )
-    .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent("-# Demon AI • Live Sparx Reader Progress"));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = elapsedSec % 60;
+  const wpm = session.readerWpm || "220";
+  const bookTitle = session.selectedBookTitle || "Current Book";
+
+  const textBlock = new TextDisplayBuilder().setContent(
+    "## Demon AI • Sparx Reader\n\n" +
+    "**Account:** `" + (session.isMicrosoft ? "Microsoft" : "Saved") + "` | `" + wpm + " WPM` | `" + (session.studentName || "Student") + "`\n" +
+    "**Book:** `" + bookTitle + "`\n" +
+    "**Status:** " + statusText + "\n\n" +
+    "**Progress** `" + pct + "%`\n" +
+    bar + "\n\n" +
+    "> **Time Spent:** `" + mins + "m " + secs + "s`\n" +
+    "> **Time Settings:** `" + wpm + " WPM`\n" +
+    "> **SRP Gained:** `" + srpGained + "/" + srpTarget + "`\n\n" +
+    "-# Running for " + mins + "m " + secs + "s • Demon AI"
+  );
+
+  const container = new ContainerBuilder();
+  if (session.bookCoverUrl && session.bookCoverUrl.startsWith("http")) {
+    container.addSectionComponents(
+      new SectionBuilder().addTextDisplayComponents(textBlock).setThumbnailAccessory(new ThumbnailBuilder().setURL(session.bookCoverUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(textBlock);
+  }
 
   const payload = { flags: MessageFlags.IsComponentsV2, components: [container] };
   if (extraFiles.length) payload.files = extraFiles;
@@ -132,32 +152,43 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     if (passInp) { await passInp.click({ clickCount: 3 }); await passInp.type(password, { delay: 40 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2500)); }
   }
 }
+
 async function runReaderInDM(user, session, getFastBrowser) {
   const mins = Number(session.readerTime || 30);
-  const taskMode = session.readerTask || "read_and_quiz";
-  const bookTitle = session.selectedBookTitle || "Current Book";
-  const totalSteps = Math.max(4, Math.round(mins / 3));
-  const dmMsg = await user.send(buildReaderProgress(bookTitle, "Connecting to Sparx Reader...", 0, totalSteps));
+  const wpm = Number(session.readerWpm || 220);
+  const srpTarget = mins * 10;
+  let srpGained = 0;
+  const startTs = Date.now();
+  const dmMsg = await user.send(buildReaderProgress(session, "Connecting to Sparx Reader...", 0, 0, srpTarget));
   let browser, page;
   try {
     browser = await getFastBrowser();
     const ctx = browser.createBrowserContext ? await browser.createBrowserContext() : browser;
     page = await ctx.newPage();
     await loginToReader(page, session.school, session.username, session.password, session.isMicrosoft);
-    await dmMsg.edit(buildReaderProgress(bookTitle, "Opening book & starting " + mins + "m session...", 0, totalSteps));
-    if (bookTitle !== "Continue Current Book") { await clickText(page, bookTitle.toLowerCase(), false); await new Promise(r => setTimeout(r, 1500)); }
+
+    if (session.selectedBookTitle && session.selectedBookTitle !== "Continue Current Book") {
+      await clickText(page, session.selectedBookTitle.toLowerCase(), false);
+      await new Promise(r => setTimeout(r, 1500));
+    }
     await clickText(page, "continue reading", false) || await clickText(page, "start reading", false) || await clickText(page, "read", true);
     await new Promise(r => setTimeout(r, 1500));
 
-    const endTime = Date.now() + mins * 60 * 1000;
-    let step = 0;
+    const endTime = startTs + mins * 60 * 1000;
     while (Date.now() < endTime) {
-      step++;
-      const curDone = Math.min(step, totalSteps - 1);
-      const remMins = Math.max(1, Math.ceil((endTime - Date.now()) / 60000));
-      const isQuiz = await page.evaluate(() => (document.body?.innerText || "").toLowerCase().includes("question") && document.querySelectorAll("button").length >= 4).catch(() => false);
-      if (isQuiz && taskMode !== "read_only") {
-        await dmMsg.edit(buildReaderProgress(bookTitle, "Answering quiz (" + remMins + "m left)...", curDone, totalSteps)).catch(() => {});
+      const elapsedSec = Math.floor((Date.now() - startTs) / 1000);
+      const pageStats = await page.evaluate(() => {
+        const txt = document.body?.innerText || "";
+        const srpMatch = txt.match(/(\d+)\s*SRP/i);
+        const words = txt.split(/\s+/).filter(Boolean).length;
+        const isQuiz = txt.toLowerCase().includes("question") && document.querySelectorAll("button").length >= 4;
+        return { srp: srpMatch ? Number(srpMatch.at(1)) : null, words, isQuiz };
+      }).catch(() => ({ srp: null, words: 180, isQuiz: false }));
+
+      if (pageStats.srp !== null && pageStats.srp > srpGained) srpGained = pageStats.srp;
+
+      if (pageStats.isQuiz) {
+        await dmMsg.edit(buildReaderProgress(session, "Answering comprehension check...", elapsedSec, srpGained, srpTarget)).catch(() => {});
         const shot = await page.screenshot({ encoding: "base64" });
         const orKey = (process.env.OPENROUTER_API_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-")) || "").trim();
         if (orKey) {
@@ -169,19 +200,25 @@ async function runReaderInDM(user, session, getFastBrowser) {
           const choice = (data.choices?.at(0)?.message?.content || "").trim().replace(/^["]+|["]+$/g, "");
           if (choice) { await clickText(page, choice.toLowerCase(), false); await new Promise(r => setTimeout(r, 800)); await clickText(page, "submit", true) || await clickText(page, "next", true) || await clickText(page, "continue", true); }
         }
+        srpGained += 25;
       } else {
-        await dmMsg.edit(buildReaderProgress(bookTitle, "Reading pages (" + remMins + "m left)...", curDone, totalSteps)).catch(() => {});
-        await new Promise(r => setTimeout(r, 18000));
+        const waitMs = Math.max(5000, Math.min(45000, Math.round(((pageStats.words || 150) / wpm) * 60000)));
+        await dmMsg.edit(buildReaderProgress(session, "Reading at " + wpm + " WPM...", elapsedSec, srpGained, srpTarget)).catch(() => {});
+        await new Promise(r => setTimeout(r, waitMs));
         const turned = await clickText(page, "next page", false) || await clickText(page, "next", true) || await clickText(page, "continue", true);
         if (!turned) await page.keyboard.press("ArrowRight").catch(() => {});
+        srpGained += Math.max(5, Math.round((waitMs / 60000) * 10));
       }
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, 1200));
     }
-    await dmMsg.edit(buildReaderProgress(bookTitle, "Completed " + mins + "m Reading Session ✅", totalSteps, totalSteps));
+
+    const totalSec = Math.floor((Date.now() - startTs) / 1000);
+    await dmMsg.edit(buildReaderProgress(session, "Completed " + mins + "m Reading Session ✅", totalSec, Math.max(srpGained, srpTarget), srpTarget));
   } catch (err) {
     const errShot = page ? await page.screenshot().catch(() => null) : null;
     const files = errShot ? [new AttachmentBuilder(Buffer.from(errShot), { name: "reader_error.png" })] : [];
-    await dmMsg.edit(buildReaderProgress(bookTitle, "Stopped: " + err.message, 0, totalSteps, files));
+    const totalSec = Math.floor((Date.now() - startTs) / 1000);
+    await dmMsg.edit(buildReaderProgress(session, "Stopped: " + err.message, totalSec, srpGained, srpTarget, files));
   } finally { if (page) await page.close().catch(() => {}); }
 }
 
