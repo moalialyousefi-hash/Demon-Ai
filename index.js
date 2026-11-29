@@ -529,7 +529,7 @@ return await interaction.update(buildSparxDashboard(session));
 }
 if (interaction.customId === 'select_reader_book_menu') { session.selectedBookTitle = interaction.values.at(0); const picked = (session.books || []).find(b => b.title === session.selectedBookTitle); if (picked?.cover) session.bookCoverUrl = picked.cover; return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_time_menu') { session.readerTime = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
-    if (interaction.customId === 'select_reader_wpm_menu') { session.readerWpm = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+    if (interaction.customId === 'select_reader_wpm_menu') { const val = interaction.values.at(0); if (val === 'custom_wpm') { const m = new ModalBuilder().setCustomId('custom_wpm_modal').setTitle('Custom Reading Speed (WPM)'); m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('wpm_input').setLabel('Words Per Minute (50 - 2000)').setStyle(TextInputStyle.Short).setValue(String(session.readerWpm || '220')).setRequired(true))); return await interaction.showModal(m); } session.readerWpm = val; saveState(); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_reader_task_menu') { session.readerTask = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
     if (interaction.customId === 'select_speed_menu') {
 session.speed = interaction.values.at(0);
