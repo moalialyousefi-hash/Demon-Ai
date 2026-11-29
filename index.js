@@ -9,6 +9,7 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, LabelBuilder
 } = require('discord.js');
 const { loginToSparx, runHomeworkInDM, getFastBrowser } = require('./solver');
+const { buildReaderDashboard, loginToReader, runReaderInDM } = require('./reader');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const savedAccounts = new Map();
@@ -372,7 +373,21 @@ session.showCompleted = !session.showCompleted;
 session.selectedHwId = null;
 return await interaction.update(buildSparxDashboard(session));
 }
-if (interaction.customId === 'run_selected_hw_btn') {
+if (interaction.customId === 'run_reader_btn') {
+      const session = userSessions.get(interaction.user.id);
+      if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
+      const started = new ContainerBuilder().setAccentColor(0xED4245).addTextDisplayComponents(new TextDisplayBuilder().setContent('### 📖 Sparx Reader started in Direct Messages!'));
+      await interaction.update({ flags: MessageFlags.IsComponentsV2, components: [started] });
+      runReaderInDM(interaction.user, session, getFastBrowser).catch(() => {});
+      return;
+    }
+    if (interaction.customId === 'switch_to_maths_btn') {
+      const session = userSessions.get(interaction.user.id);
+      if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
+      await interaction.deferUpdate();
+      return await performSparxLogin(interaction, { ...session, platform: 'maths' });
+    }
+    if (interaction.customId === 'run_selected_hw_btn') {
 const session = userSessions.get(interaction.user.id);
 if (!session) return await interaction.reply({ content: 'Session expired — click Sparx Login once to refresh!', flags: 64 });
 if (!session.selectedHwId && session.homeworks && session.homeworks.length > 0) {
@@ -433,7 +448,10 @@ const val = interaction.values.at(0);
 session.selectedHwId = val === 'none_completed' ? null : val;
 return await interaction.update(buildSparxDashboard(session));
 }
-if (interaction.customId === 'select_speed_menu') {
+if (interaction.customId === 'select_reader_book_menu') { session.selectedBookTitle = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+    if (interaction.customId === 'select_reader_time_menu') { session.readerTime = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+    if (interaction.customId === 'select_reader_task_menu') { session.readerTask = interaction.values.at(0); return await interaction.update(buildReaderDashboard(session)); }
+    if (interaction.customId === 'select_speed_menu') {
 session.speed = interaction.values.at(0);
 return await interaction.update(buildSparxDashboard(session));
 }
