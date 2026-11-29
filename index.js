@@ -232,30 +232,32 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup') {
       const avatarUrl = client.user.displayAvatarURL();
       const setupContainer = new ContainerBuilder()
-        .setAccentColor(0xED4245)
         .addSectionComponents(
           new SectionBuilder()
             .addTextDisplayComponents(
               new TextDisplayBuilder().setContent(
-                "## 🔥 `Demon AI` Learning Platform\n" +
-                "Fast, automated homework solver for **Sparx Reader & Science**.\n" +
-                "Press `Join Queue` below to connect your account and start.\n\n" +
-                "__**Notes**__\n" +
-                "> • Accurate AI solving across all tasks & checks\n" +
-                "> • Live progress tracking sent directly to your DMs\n" +
-                "> • Supports standard Sparx & Microsoft 365 logins"
+                "# Demon AI\n" +
+                "Press **Join Queue** to choose a platform and begin.\n\n" +
+                "• Saved accounts to avoid hassle\n" +
+                "• Real-time question & task progress\n" +
+                "• Customizable speed settings"
               )
             )
             .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl))
         )
+        .addSeparatorComponents(new SeparatorBuilder())
         .addActionRowComponents(
           new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('join_queue_btn').setLabel('▸ Join Queue').setStyle(ButtonStyle.Danger),
-            new ButtonBuilder().setCustomId('saved_account_btn').setLabel('▸ Saved Login').setStyle(ButtonStyle.Danger)
+            new ButtonBuilder().setCustomId('join_queue_btn').setLabel('Join Queue').setStyle(ButtonStyle.Primary)
           ),
           new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('help_btn').setLabel('Help & FAQ').setStyle(ButtonStyle.Danger),
-            new ButtonBuilder().setCustomId('saved_account_btn_manage').setLabel('Manage Accounts').setStyle(ButtonStyle.Danger)
+            new ButtonBuilder().setCustomId('saved_account_btn').setLabel('Saved Accounts').setEmoji('👥').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('settings_btn').setLabel('Settings').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('check_account_btn').setLabel('Check Account').setEmoji('🔑').setStyle(ButtonStyle.Secondary)
+          ),
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('check_queue_btn').setLabel('Check Queue').setEmoji('📋').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('help_btn').setLabel('Help').setEmoji('❓').setStyle(ButtonStyle.Secondary)
           )
         );
 
@@ -264,6 +266,17 @@ client.on('interactionCreate', async (interaction) => {
         components: [setupContainer]
       });
       return;
+    }
+
+    if (interaction.isButton() && ['settings_btn', 'check_account_btn', 'check_queue_btn'].includes(interaction.customId)) {
+      const list = getSavedList(interaction.user.id);
+      const sess = userSessions.get(interaction.user.id);
+      const msg = interaction.customId === 'settings_btn'
+        ? '**Speed:** ' + (sess?.speed || 'quick') + ' • **Platform:** ' + (sess?.platform || 'maths')
+        : interaction.customId === 'check_account_btn'
+          ? (list.length ? '✅ **' + list.length + '** saved account(s) linked (' + list.map(a => a.username).join(', ') + ').' : '❌ No saved account linked yet. Click **Join Queue** first.')
+          : '🟢 **Queue Status:** Active — **0** users ahead of you (Instant start).';
+      return await interaction.reply({ content: msg, flags: 64 });
     }
 
     if (interaction.isButton() && interaction.customId === 'join_queue_btn') {

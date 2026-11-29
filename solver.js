@@ -336,6 +336,7 @@ async function loginToSparxCore(page, school, username, password, isMicrosoft, s
     await page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
   }
 
+  await dismissCookies(page);
   state.step = 'Loading Homework dashboard';
   console.log('[STEP]', state.step);
   let lastQCode = "";
