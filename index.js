@@ -475,7 +475,7 @@ const isMicrosoft = interaction.customId === 'ms_login_modal';
 const school = interaction.fields.getTextInputValue('school_input');
 const username = interaction.fields.getTextInputValue('username_input');
 const password = interaction.fields.getTextInputValue('password_input');
-      const platform = (interaction.fields.getField?.('platform_input')?.values?.[0] || interaction.fields.getStringSelectValues?.('platform_input')?.[0] || 'maths');
+      const pField = interaction.fields.fields?.get('platform_input'); const platform = (pField?.values?.[0] || pField?.value || 'maths');
 await performSparxLogin(interaction, { school, username, password, isMicrosoft, platform });
 }
 } catch (err) {
