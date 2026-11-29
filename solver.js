@@ -216,6 +216,7 @@ async function loginToSparxCore(page, school, username, password, isMicrosoft, s
         await dismissCookies(page);
   if (await page.evaluate(() => /Hey\s+[A-Za-z]|Homework due|Compulsory/i.test(document.body?.innerText || "")).catch(() => false)) return;
   if (await page.evaluate(() => /Hey\s+[A-Za-z]|Homework due|Compulsory/i.test(document.body?.innerText || "")).catch(() => false)) return;
+  if (await page.evaluate(() => /Hey\s+[A-Za-z]|Homework due|Compulsory/i.test(document.body?.innerText || "")).catch(() => false)) return;
         console.log('[STEP] Restored session!');
         return;
       }
