@@ -170,6 +170,18 @@ function buildProgressPayload(session, taskTitle, statusText, tasks, extraFiles 
   return payload;
 }
 
+async function dismissCookies(page) {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("button, a")) {
+      const t = (el.innerText || "").trim().toLowerCase();
+      if (t === "accept all" || t === "accept cookies" || t === "accept" || t === "got it" || t === "dismiss") {
+        el.click();
+        break;
+      }
+    }
+  }).catch(() => {});
+}
+
 async function loginToSparxCore(page, school, username, password, isMicrosoft, state) {
   const cacheKey = (school + ':' + username).toLowerCase();
   await page.setViewport({ width: 1280, height: 800 });
