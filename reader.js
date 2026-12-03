@@ -183,7 +183,6 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   await new Promise(r => setTimeout(r, 2000));
   if (!page.url().includes("reader.sparx-learning.com")) {
     await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 20000 }).catch(() => {});
-  }).catch(() => {});
   }
 
   for (let i = 0; i < 15; i++) {
