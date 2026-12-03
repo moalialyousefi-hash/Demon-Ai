@@ -136,7 +136,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     }
   }).catch(() => {});
 
-  const isLoggedIn = () => page.evaluate(() => {
+    const isLoggedIn = () => page.evaluate(() => {
     const u = window.location.href.toLowerCase();
     if (u.includes("/login") || u.includes("auth.") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
     const t = (document.body?.innerText || "").toLowerCase();
