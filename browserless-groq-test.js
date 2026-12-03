@@ -2,7 +2,7 @@ const puppeteer = require('puppeteer');
 
 const BROWSERLESS_URL = process.env.BROWSERLESS_URL; // e.g. wss://chrome.browserless.io?token=YOUR_TOKEN
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const GROQ_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const GROQ_MODEL = 'meta-llama/qwen/qwen3.8-27b-17b-16e-instruct';
 
 async function getBrowser() {
   if (BROWSERLESS_URL) {
