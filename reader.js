@@ -120,7 +120,7 @@ async function clickText(page, targetLower, exact = false) {
 }
 async function loginToReader(page, school, username, password, isMicrosoft) {
   if (typeof hardenPage === "function") await hardenPage(page);
-  await page.goto("https://reader.sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.goto("https://://sparxreader.com", { waitUntil: "domcontentloaded", timeout: 30000 });
 
   // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
   for (let c = 0; c < 8; c++) {
@@ -138,7 +138,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
 
   const isLoggedIn = () => page.evaluate(() => {
     const t = (document.body?.innerText || "").toLowerCase();
-    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("sparx reader");
+    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("tasks") || t.includes("gold reader") || t.includes("choose a book") || t.includes("read");
   }).catch(() => false);
 
   await dismiss();
