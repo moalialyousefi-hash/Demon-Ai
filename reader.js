@@ -120,13 +120,13 @@ async function clickText(page, targetLower, exact = false) {
 }
 async function loginToReader(page, school, username, password, isMicrosoft) {
   if (typeof hardenPage === "function") await hardenPage(page);
-  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.goto("https://reader.sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 30000 });
 
   // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
-  for (let c = 0; c < 15; c++) {
-    await new Promise(r => setTimeout(r, 1000));
-    const hasCf = await page.evaluate(() => (document.body?.innerText || "").toLowerCase().includes("://cloudflare.com")).catch(() => false);
-    if (!hasCf) break;
+  for (let c = 0; c < 8; c++) {
+    const title = await page.title().catch(() => "");
+    if (!/just a moment|cloudflare/i.test(title)) break;
+    await new Promise(r => setTimeout(r, 500));
   }
 
   const dismiss = () => page.evaluate(() => {
@@ -144,14 +144,14 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   await dismiss();
   // Click "Sparx Reader" or "Log in" on sparx-learning.com portal
   await clickText(page, "sparx reader", false) || await clickText(page, "student login", false) || await clickText(page, "log in", false);
-  await new Promise(r => setTimeout(r, 1500));
+  await new Promise(r => setTimeout(r, 400));
 
   const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 35 });
-    await new Promise(r => setTimeout(r, 1000));
+    await page.keyboard.type(school, { delay: 5 });
+    await new Promise(r => setTimeout(r, 300));
     await clickText(page, school.toLowerCase(), false);
     await new Promise(r => setTimeout(r, 600));
     await clickText(page, "continue", false) || await clickText(page, "next", false);
