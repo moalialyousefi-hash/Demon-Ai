@@ -111,3 +111,17 @@ async function loginToOwnApp(page, { loginUrl, username, password, cookies = [] 
 }
 
 module.exports = { getBrowser, analyzeScreen, inspectMyApp, loginToOwnApp };
+
+async function optimizePageSpeed(page) {
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const type = req.resourceType();
+    if (['image', 'font', 'media'].includes(type)) {
+      req.abort();
+    } else {
+      req.continue();
+    }
+  });
+}
+
+module.exports = { getBrowser, analyzeScreen, inspectMyApp, loginToOwnApp, optimizePageSpeed };
