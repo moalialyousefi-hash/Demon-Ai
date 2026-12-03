@@ -163,7 +163,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
           // 1. Extract book titles & covers from book card images (alt text)
           for (const img of document.querySelectorAll("img[alt]")) {
             const alt = (img.getAttribute("alt") || "").trim();
-            if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile/i.test(alt) && !seen.has(alt.toLowerCase())) {
+            if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp/i.test(alt) && !seen.has(alt.toLowerCase())) {
               seen.add(alt.toLowerCase());
               found.push({ title: alt, cover: img.src || null });
             }
