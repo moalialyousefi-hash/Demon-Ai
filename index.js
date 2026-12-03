@@ -457,7 +457,7 @@ if (interaction.customId === 'custom_wpm_btn') {
       if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
       const started = new ContainerBuilder().setAccentColor(0xED4245).addTextDisplayComponents(new TextDisplayBuilder().setContent('### 📖 Sparx Reader started in Direct Messages!'));
       await interaction.update({ flags: MessageFlags.IsComponentsV2, components: [started] });
-      runReaderInDM(interaction.user, session, getFastBrowser).catch(() => {});
+      runReaderInDM(interaction.user, session, getFastBrowser).catch(err => interaction.user.send('Reader Error: ' + (err?.message || err)).catch(() => {}));
       return;
     }
     if (interaction.customId === 'switch_to_maths_btn') {
