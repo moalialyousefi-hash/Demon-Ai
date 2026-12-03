@@ -142,7 +142,9 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   }).catch(() => false);
 
   await dismiss();
-  // Directly on reader.sparx-learning.com login portal
+  // Click "Sparx Reader" or "Log in" on sparx-learning.com portal
+  await clickText(page, "sparx reader", false) || await clickText(page, "student login", false) || await clickText(page, "log in", false);
+  await new Promise(r => setTimeout(r, 400));
 
   const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
@@ -153,7 +155,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     await clickText(page, school.toLowerCase(), false);
     await new Promise(r => setTimeout(r, 600));
     await clickText(page, "continue", false) || await clickText(page, "next", false);
-    await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 1500));
   }
 
   await dismiss();
@@ -161,13 +163,13 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
     const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { visible: true, timeout: 12000 }).catch(() => null);
-    if (msEmail) { await msEmail.type(username, { delay: 5 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
+    if (msEmail) { await msEmail.type(username, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
     const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { visible: true, timeout: 12000 }).catch(() => null);
-    if (msPass) { await msPass.type(password, { delay: 5 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 600)); }
+    if (msPass) { await msPass.type(password, { delay: 30 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 2000)); }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
   } else {
     const userInp = await page.waitForSelector("input[type='text'], input[name='username'], input[type='email']", { visible: true, timeout: 10000 }).catch(() => null);
-    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 5 }); }
+    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 30 }); }
     let passInp = await page.$("input[type='password']");
     if (!passInp) {
       await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
@@ -175,19 +177,18 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     }
     if (passInp) {
       await passInp.click({ clickCount: 3 });
-      await passInp.type(password, { delay: 5 });
+      await passInp.type(password, { delay: 30 });
       await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
     }
   }
 
   await new Promise(r => setTimeout(r, 2000));
-  if (!page.url().includes("reader.sparx-learning.com")) {
-    await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 20000 }).catch(() => {});
-  }).catch(() => {});
+  if (!page.url().includes("://sparx-learning.com")) {
+    await clickText(page, "sparx reader", false) || await page.goto("https://://sparx-learning.com/", { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
   }
 
-  for (let i = 0; i < 15; i++) {
-    await new Promise(r => setTimeout(r, 400));
+  for (let i = 0; i < 20; i++) {
+    await new Promise(r => setTimeout(r, 800));
     await dismiss();
     if (await isLoggedIn()) return;
   }
