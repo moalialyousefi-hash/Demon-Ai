@@ -137,13 +137,26 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   }).catch(() => {});
 
   const isLoggedIn = () => page.evaluate(() => {
+    const u = window.location.href.toLowerCase();
+    if (u.includes("/login") || u.includes("auth.") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
     const t = (document.body?.innerText || "").toLowerCase();
-    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("tasks") || t.includes("gold reader") || t.includes("choose a book") || t.includes("read");
+    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("gold reader") || t.includes("srp");
   }).catch(() => false);
 
   await dismiss();
-  await clickText(page, "log in", false) || await clickText(page, "student login", false);
-  await new Promise(r => setTimeout(r, 800));
+  const loginHref = await page.evaluate(() => {
+    for (const a of document.querySelectorAll("a")) {
+      const txt = (a.innerText || "").trim().toLowerCase();
+      if (txt === "log in" || txt === "student login") return a.href;
+    }
+    return null;
+  }).catch(() => null);
+  if (loginHref) {
+    await page.goto(loginHref, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
+  } else {
+    await clickText(page, "log in", false);
+  }
+  await new Promise(r => setTimeout(r, 1200));
 
   const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
