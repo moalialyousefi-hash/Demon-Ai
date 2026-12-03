@@ -64,3 +64,50 @@ async function inspectMyApp(targetUrl, goal) {
 }
 
 module.exports = { getBrowser, analyzeScreen, inspectMyApp };
+
+async function loginToOwnApp(page, { loginUrl, username, password, cookies = [] }) {
+  if (cookies.length > 0) {
+    await page.setCookie(...cookies);
+  }
+
+  await page.goto(loginUrl, { waitUntil: 'networkidle2', timeout: 25000 });
+
+  // Skip login form if session cookies already authenticated the user
+  const hasPasswordField = await page.$('input[type="password"]');
+  const hasUserField = await page.$('input[type="email"], input[type="text"], input[name*="user" i]');
+  if (!hasPasswordField && !hasUserField) {
+    return { status: 'already_authenticated', cookies: await page.cookies() };
+  }
+
+  // Step 1: Fill username/email if present
+  if (hasUserField) {
+    await hasUserField.click({ clickCount: 3 });
+    await hasUserField.type(username, { delay: 25 });
+  }
+
+  // Step 2: Handle split two-step login flows where password appears after submitting username
+  let passInput = await page.$('input[type="password"]');
+  if (!passInput) {
+    await page.keyboard.press('Enter');
+    passInput = await page.waitForSelector('input[type="password"]', { visible: true, timeout: 10000 });
+  }
+
+  // Step 3: Fill password and wait for navigation or network idle
+  await passInput.click({ clickCount: 3 });
+  await passInput.type(password, { delay: 25 });
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }).catch(() => {}),
+    page.keyboard.press('Enter'),
+  ]);
+
+  const shot = await page.screenshot({ type: 'jpeg', quality: 80, encoding: 'base64' });
+  const verification = await analyzeScreen('Verify if login succeeded or if an error message is displayed.', shot);
+
+  return {
+    status: 'login_attempted',
+    verification,
+    cookies: await page.cookies(),
+  };
+}
+
+module.exports = { getBrowser, analyzeScreen, inspectMyApp, loginToOwnApp };
