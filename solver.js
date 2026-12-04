@@ -16,7 +16,7 @@ async function getFastBrowser() {
   }
   if (process.env.BROWSERLESS_URL) {
     console.log("[STEP] Connecting to Browserless...");
-    sharedBrowser = await puppeteer.connect({ browserWSEndpoint: process.env.BROWSERLESS_URL.trim() });
+    sharedBrowser = await puppeteer.connect({ browserWSEndpoint: process.env.BROWSERLESS_URL.trim().startsWith("ws") ? process.env.BROWSERLESS_URL.trim() : "wss://production-lon.browserless.io?token=" + process.env.BROWSERLESS_URL.trim() });
   } else {
     console.log("[STEP] Launching warm Chromium...");
     sharedBrowser = await puppeteer.launch({
