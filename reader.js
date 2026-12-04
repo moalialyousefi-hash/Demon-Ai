@@ -141,7 +141,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
     const t = (document.body?.innerText || "").toLowerCase();
     if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx")) return false;
-    return u.includes("reader.sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
+    return u.includes("https://sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
   }).catch(() => false);
 
   await dismiss();
@@ -159,7 +159,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   }
   await new Promise(r => setTimeout(r, 1200));
 
-  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 12000 }).catch(() => null);
+  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
@@ -172,42 +172,6 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
       clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
     ]);
     await new Promise(r => setTimeout(r, 1200));
-  }
-
-  await dismiss();
-    await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 35 });
-    await new Promise(r => setTimeout(r, 1500));
-    await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 800));
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
-      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
-    ]);
-    await new Promise(r => setTimeout(r, 1200));
-  }
-
-  await dismiss();
-    await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 35 });
-    await new Promise(r => setTimeout(r, 1500));
-    await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 800));
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
-      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
-    ]);
-    await new Promise(r => setTimeout(r, 1200));
-  }
-
-  await dismiss();
-    await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 40 });
-    await new Promise(r => setTimeout(r, 1500));
-    await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 600));
-    await clickText(page, "continue", false) || await clickText(page, "next", false);
-    await new Promise(r => setTimeout(r, 500));
   }
 
   await dismiss();
