@@ -196,7 +196,12 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     } catch (err) {
-      return await interaction.editReply('Sparx Reader login failed: ' + err.message);
+      const files = [];
+      if (page) {
+        const buf = await page.screenshot({ type: "png" }).catch(() => null);
+        if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
+      }
+      return await interaction.editReply({ content: "Sparx Reader login failed: " + err.message, files });
     } finally { if (page) await page.close().catch(() => {}); }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });

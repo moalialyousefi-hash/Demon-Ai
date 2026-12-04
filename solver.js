@@ -14,24 +14,19 @@ async function getFastBrowser() {
   if (sharedBrowser && sharedBrowser.connected) {
     return sharedBrowser;
   }
-  console.log("[STEP] Launching warm Chromium...");
-  sharedBrowser = await puppeteer.launch({
-    headless: true,
-    userDataDir: "/tmp/sparx_chrome_cache",
-    userDataDir: "/tmp/sparx_chrome_cache",
-    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-    protocolTimeout: 45000,
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-gpu",
-      "--no-zygote",
-      "--disable-extensions",
-      "--disable-background-networking",
-      "--renderer-process-limit=2"
-    ]
-  });
+  if (process.env.BROWSERLESS_URL) {
+    console.log("[STEP] Connecting to Browserless...");
+    sharedBrowser = await puppeteer.connect({ browserWSEndpoint: process.env.BROWSERLESS_URL.trim() });
+  } else {
+    console.log("[STEP] Launching warm Chromium...");
+    sharedBrowser = await puppeteer.launch({
+      headless: true,
+      userDataDir: "/tmp/sparx_chrome_cache",
+      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+      protocolTimeout: 45000,
+      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-zygote", "--disable-extensions", "--disable-background-networking", "--renderer-process-limit=2"]
+    });
+  }
   sharedBrowser.on("disconnected", () => { sharedBrowser = null; });
   return sharedBrowser;
 }
