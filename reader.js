@@ -120,7 +120,7 @@ async function clickText(page, targetLower, exact = false) {
 }
 async function loginToReader(page, school, username, password, isMicrosoft) {
   if (typeof hardenPage === "function") await hardenPage(page);
-  await page.goto("https://sparxreader.com", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.goto("https://sparx-learning.com", { waitUntil: "networkidle2", timeout: 30000 });
 
   // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
   for (let c = 0; c < 8; c++) {
@@ -138,9 +138,10 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
 
     const isLoggedIn = () => page.evaluate(() => {
     const u = window.location.href.toLowerCase();
-    if (u.includes("/login") || u.includes("auth.") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
+    if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
     const t = (document.body?.innerText || "").toLowerCase();
-    return t.includes("continue reading") || t.includes("my books") || t.includes("library") || t.includes("gold reader") || t.includes("srp");
+    if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx")) return false;
+    return u.includes("reader.sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
   }).catch(() => false);
 
   await dismiss();
@@ -158,12 +159,51 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
   }
   await new Promise(r => setTimeout(r, 1200));
 
-  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
+  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 12000 }).catch(() => null);
   if (schoolInput) {
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 5 });
-    await new Promise(r => setTimeout(r, 300));
+    await page.keyboard.type(school, { delay: 35 });
+    await new Promise(r => setTimeout(r, 1500));
+    await clickText(page, school.toLowerCase(), false);
+    await new Promise(r => setTimeout(r, 800));
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
+      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
+    ]);
+    await new Promise(r => setTimeout(r, 1200));
+  }
+
+  await dismiss();
+    await schoolInput.click({ clickCount: 3 });
+    await page.keyboard.type(school, { delay: 35 });
+    await new Promise(r => setTimeout(r, 1500));
+    await clickText(page, school.toLowerCase(), false);
+    await new Promise(r => setTimeout(r, 800));
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
+      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
+    ]);
+    await new Promise(r => setTimeout(r, 1200));
+  }
+
+  await dismiss();
+    await schoolInput.click({ clickCount: 3 });
+    await page.keyboard.type(school, { delay: 35 });
+    await new Promise(r => setTimeout(r, 1500));
+    await clickText(page, school.toLowerCase(), false);
+    await new Promise(r => setTimeout(r, 800));
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
+      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
+    ]);
+    await new Promise(r => setTimeout(r, 1200));
+  }
+
+  await dismiss();
+    await schoolInput.click({ clickCount: 3 });
+    await page.keyboard.type(school, { delay: 40 });
+    await new Promise(r => setTimeout(r, 1500));
     await clickText(page, school.toLowerCase(), false);
     await new Promise(r => setTimeout(r, 600));
     await clickText(page, "continue", false) || await clickText(page, "next", false);
@@ -199,7 +239,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     await clickText(page, "log in", false);
   }
 
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 50; i++) {
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;
