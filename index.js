@@ -150,6 +150,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         (async () => {
           await Promise.race([
         (async () => {
+          await Promise.race([
+        (async () => {
           await interaction.editReply('Connecting to Sparx Reader...');
       browser = await getFastBrowser();
       page = await browser.newPage();
@@ -199,6 +201,9 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       saveState();
       await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+        })(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
+      ]);
         })(),
         new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
       ]);
