@@ -229,6 +229,12 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await new Promise(r => setTimeout(r, 800));
   }
 
+  // Click "Log in" if Sparx landed on a marketing/welcome screen
+  if (!page.url().includes("auth.")) {
+    await clickText(page, "log in", true) || await clickText(page, "student login", false);
+    await new Promise(r => setTimeout(r, 800));
+  }
+
   // Step 1: School selection
   const schoolInput = await findVisibleInput(page, [
     "input[placeholder*='school' i]",
