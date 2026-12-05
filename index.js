@@ -152,14 +152,15 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     const sendPlain = async (text, files = [], forceNew = false) => {
       if (finished && !forceNew) return;
       try {
-        if (!statusMsg) {
-          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
-        } else if (forceNew) {
-          await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
+        if (!statusMsg || forceNew) {
+          const msg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
+          if (!statusMsg) statusMsg = msg;
         } else {
-          await statusMsg.edit({ content: text, files });
+          await interaction.webhook.editMessage(statusMsg.id, { content: text, files });
         }
-      } catch (_) {}
+      } catch (e) {
+        await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
     };
 
     const withStepTimeout = (promise, ms, label) =>
