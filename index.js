@@ -145,19 +145,26 @@ async function performSparxLogin(interaction, { school, username, password, isMi
   if (platform === 'reader') {
     upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft, platform: 'reader' });
     let browser, page;
-    const sendV2 = async (text, files = []) => {
-      const box = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-      const payload = { flags: MessageFlags.IsComponentsV2, components: [box], files };
-      return await interaction.editReply(payload).catch(() => interaction.followUp({ ...payload, flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral }).catch(() => {}));
+    let statusMsg = null;
+    const sendPlain = async (text, files = []) => {
+      try {
+        if (!statusMsg) {
+          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
+        } else {
+          await statusMsg.edit({ content: text, files });
+        }
+      } catch (_) {
+        await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
     };
     try {
       await Promise.race([
         (async () => {
-          await sendV2("🌐 Connecting to Sparx Reader...");
+          await sendPlain("🌐 Opening Sparx Reader...");
           browser = await getFastBrowser();
           page = await browser.newPage();
-          await loginToReader(page, school, username, password, isMicrosoft, (msg) => sendV2(msg));
-          await sendV2("📚 Scanning your Sparx Reader bookshelf...");
+          await loginToReader(page, school, username, password, isMicrosoft, (msg) => sendPlain(msg));
+          await sendPlain("📚 Scanning your Sparx Reader bookshelf...");
           let scraped = { name: "Student", coverImg: null, books: [] };
           for (let attempt = 0; attempt < 6; attempt++) {
             await new Promise(r => setTimeout(r, 800));
@@ -191,7 +198,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
           const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
           userSessions.set(interaction.user.id, session);
           saveState();
-          await sendV2("✅ Connected to Sparx Reader!");
+          await sendPlain("✅ Connected to Sparx Reader!");
           return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
         })(),
         new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
@@ -206,11 +213,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page.close().catch(() => {});
         page = null;
       }
-      await sendV2("❌ **Sparx Reader login failed:** " + err.message);
-      if (files.length > 0) {
-        await interaction.followUp({ content: "📸 **Screen at timeout/error:**", files, flags: MessageFlags.Ephemeral }).catch(() => {});
-      }
-      return;
+      return await sendPlain("❌ Sparx Reader login failed: " + err.message, files);
     } finally { if (page) page.close().catch(() => {}); }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });

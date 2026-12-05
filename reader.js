@@ -223,6 +223,12 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   await dismiss();
   if (await isLoggedIn()) return;
 
+  // Click "Log in" if Sparx landed on a marketing/welcome screen
+  if (!page.url().includes("auth.")) {
+    await clickText(page, "log in", true) || await clickText(page, "student login", false);
+    await new Promise(r => setTimeout(r, 800));
+  }
+
   // Step 1: School selection
   const schoolInput = await findVisibleInput(page, [
     "input[placeholder*='school' i]",
@@ -294,10 +300,14 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   // Step 3: Fast verification + instant wrong-credentials detection
   await onStatus("⏳ Verifying login...");
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 30; i++) {
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;
+    // If redirected to Sparx Learning portal/hub after SSO/login, click the Sparx Reader task/app card
+    if (page.url().includes("sparx-learning.com") && !page.url().includes("auth.")) {
+      await clickText(page, "sparx reader", false);
+    }
     const authErr = await page.evaluate(() => {
       const t = (document.body?.innerText || "").toLowerCase();
       if (/incorrect username|incorrect password|username or password is incorrect|invalid credentials|not recognised|not recognized|account or password is incorrect|couldn.t find an account|enter a valid email/.test(t)) return "Wrong username or password";
