@@ -148,65 +148,46 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     try {
       await Promise.race([
         (async () => {
-          await Promise.race([
-        (async () => {
-          await Promise.race([
-        (async () => {
-          await interaction.editReply('Connecting to Sparx Reader...');
-      browser = await getFastBrowser();
-      page = await browser.newPage();
-      await loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {}));
-      await interaction.editReply('Scanning your Sparx Reader bookshelf...');
-      let scraped = { name: "Student", coverImg: null, books: [] };
-      for (let attempt = 0; attempt < 8; attempt++) {
-        await new Promise(r => setTimeout(r, 900));
-        scraped = await page.evaluate(() => {
-          const text = document.body ? document.body.innerText : "";
-          const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
-          const found = [];
-          const seen = new Set();
-
-          // 1. Extract book titles & covers from book card images (alt text)
-          for (const img of document.querySelectorAll("img[alt]")) {
-            const alt = (img.getAttribute("alt") || "").trim();
-            if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp/i.test(alt) && !seen.has(alt.toLowerCase())) {
-              seen.add(alt.toLowerCase());
-              found.push({ title: alt, cover: img.src || null });
-            }
+          await interaction.editReply({ content: "Connecting to Sparx Reader...", components: [] }).catch(() => {});
+          browser = await getFastBrowser();
+          page = await browser.newPage();
+          await loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply({ content: msg, components: [] }).catch(() => {}));
+          await interaction.editReply({ content: "Scanning your Sparx Reader bookshelf...", components: [] }).catch(() => {});
+          let scraped = { name: "Student", coverImg: null, books: [] };
+          for (let attempt = 0; attempt < 8; attempt++) {
+            await new Promise(r => setTimeout(r, 900));
+            scraped = await page.evaluate(() => {
+              const text = document.body ? document.body.innerText : "";
+              const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
+              const found = [];
+              const seen = new Set();
+              for (const img of document.querySelectorAll("img[alt]")) {
+                const alt = (img.getAttribute("alt") || "").trim();
+                if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp/i.test(alt) && !seen.has(alt.toLowerCase())) {
+                  seen.add(alt.toLowerCase());
+                  found.push({ title: alt, cover: img.src || null });
+                }
+              }
+              for (const el of document.querySelectorAll("h1, h2, h3, h4, [aria-label], [class*='title' i], [class*='book' i]")) {
+                const raw = (el.getAttribute("aria-label") || el.innerText || "").split("\n").at(0).trim();
+                if (raw.length > 2 && raw.length < 85 && !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |choose|select|welcome|recently/i.test(raw) && !seen.has(raw.toLowerCase())) {
+                  seen.add(raw.toLowerCase());
+                  const cardImg = el.closest("div, li, a, section")?.querySelector("img")?.src || null;
+                  found.push({ title: raw, cover: cardImg });
+                }
+              }
+              const books = found.slice(0, 15).map((b, i) => ({ id: "book_" + i, title: b.title, cover: b.cover }));
+              const coverImg = books.find(b => b.cover)?.cover || document.querySelector("main img")?.src || null;
+              return { name: m ? m.at(1) : "Student", coverImg, books };
+            }).catch(() => ({ name: "Student", coverImg: null, books: [] }));
+            if (scraped.books.length > 0) break;
           }
-
-          // 2. Extract titles from headings, aria-labels, or cards near Resume/Read buttons
-          for (const el of document.querySelectorAll("h1, h2, h3, h4, [aria-label], [class*='title' i], [class*='book' i]")) {
-            const raw = (el.getAttribute("aria-label") || el.innerText || "").split("\n").at(0).trim();
-            if (
-              raw.length > 2 && raw.length < 85 &&
-              !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |choose|select|welcome|recently/i.test(raw) &&
-              !seen.has(raw.toLowerCase())
-            ) {
-              seen.add(raw.toLowerCase());
-              const cardImg = el.closest("div, li, a, section")?.querySelector("img")?.src || null;
-              found.push({ title: raw, cover: cardImg });
-            }
-          }
-
-          const books = found.slice(0, 15).map((b, i) => ({ id: "book_" + i, title: b.title, cover: b.cover }));
-          const coverImg = books.find(b => b.cover)?.cover || document.querySelector("main img")?.src || null;
-          return { name: m ? m.at(1) : "Student", coverImg, books };
-        }).catch(() => ({ name: "Student", coverImg: null, books: [] }));
-        if (scraped.books.length > 0) break;
-      }
-      const books = [{ id: 'current', title: 'Continue Current Book' }, ...scraped.books];
-      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
-      userSessions.set(interaction.user.id, session);
-      saveState();
-      await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
-      return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-        })(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
-      ]);
-        })(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
-      ]);
+          const books = [{ id: "current", title: "Continue Current Book" }, ...scraped.books];
+          const session = { platform: "reader", school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: "30", readerWpm: "220", bookCoverUrl: scraped.coverImg };
+          userSessions.set(interaction.user.id, session);
+          saveState();
+          await interaction.editReply({ content: "✅ Connected to Sparx Reader!", components: [] }).catch(() => {});
+          return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
         })(),
         new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
       ]);
@@ -214,12 +195,13 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       userSessions.delete(interaction.user.id);
       const files = [];
       if (page) {
-        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
+        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 5000))]).catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
         await page.close().catch(() => {});
         page = null;
       }
-      return await interaction.editReply({ content: "❌ Sparx Reader login failed: " + err.message, files });
+      const payload = { content: "❌ Sparx Reader login failed: " + err.message, components: [], files };
+      return await interaction.editReply(payload).catch(() => interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {}));
     } finally { if (page) await page.close().catch(() => {}); }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
