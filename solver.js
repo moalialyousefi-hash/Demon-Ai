@@ -3,9 +3,9 @@ const OpenAI = require('openai');
 const { EmbedBuilder, AttachmentBuilder, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
 const emojis = require('./emojis.json');
 
-const aiProvider = (process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_API_KEY || process.env.OPENROUTER_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-")))
-  ? new OpenAI({ apiKey: (process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_API_KEY || process.env.OPENROUTER_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-"))).trim(), baseURL: "https://openrouter.ai" })
-  : new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: "https://groq.com" });
+const aiProvider = process.env.GROQ_API_KEY
+  ? new OpenAI({ apiKey: process.env.GROQ_API_KEY.trim(), baseURL: "https://groq.com" })
+  : new OpenAI({ apiKey: (process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_API_KEY || process.env.OPENROUTER_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-")) || "").trim(), baseURL: "https://openrouter.ai" });
 
 const cookieJar = new Map();
 
