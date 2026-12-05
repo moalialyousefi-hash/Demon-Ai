@@ -160,20 +160,19 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   }
   await new Promise(r => setTimeout(r, 1200));
 
-  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
+  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 8000 }).catch(() => null);
   if (schoolInput) {
     await onStatus("🏫 Selecting school (" + school + ")...");
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 35 });
-    await new Promise(r => setTimeout(r, 1500));
-    await clickText(page, school.toLowerCase(), false);
-    await new Promise(r => setTimeout(r, 800));
+    await page.keyboard.type(school, { delay: 15 });
+    await new Promise(r => setTimeout(r, 1000));
+    const clickedSchool = await clickText(page, school.toLowerCase(), false);
+    if (!clickedSchool) throw new Error("School not found: " + school);
     await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {}),
       clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
     ]);
-    await new Promise(r => setTimeout(r, 1200));
   }
 
   await dismiss();
@@ -206,11 +205,18 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await clickText(page, "log in", false);
   }
 
-  await onStatus("⏳ Waiting for Sparx Reader dashboard...");
-  for (let i = 0; i < 35; i++) {
-    await new Promise(r => setTimeout(r, 400));
+  await onStatus("⏳ Verifying login...");
+  for (let i = 0; i < 20; i++) {
+    await new Promise(r => setTimeout(r, 350));
     await dismiss();
     if (await isLoggedIn()) return;
+    const authErr = await page.evaluate(() => {
+      const t = (document.body?.innerText || "").toLowerCase();
+      if (/incorrect username|incorrect password|username or password is incorrect|invalid credentials|not recognised|not recognized|account or password is incorrect|couldn.t find an account|enter a valid email/.test(t)) return "Wrong username or password";
+      if (/no schools found|no matching schools/.test(t)) return "Wrong school name";
+      return null;
+    }).catch(() => null);
+    if (authErr) throw new Error(authErr);
   }
   const url = page.url();
   const bodySnippet = await page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")).catch(() => "");
