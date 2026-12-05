@@ -252,7 +252,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page.close().catch(() => {});
         page = null;
       }
-      return await sendPlain("❌ Sparx Reader login failed: " + err.message, files, true);
+      return await interaction.followUp({ content: "❌ Sparx Reader login failed: " + err.message, files, flags: MessageFlags.Ephemeral }).catch(() => {});
     } finally {
       clearTimeout(hardTimer);
       if (page) page.close().catch(() => {});
