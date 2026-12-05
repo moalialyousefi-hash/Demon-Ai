@@ -153,9 +153,9 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     }
     return null;
   }).catch(() => null);
-  if (loginHref) {
+  if (loginHref && !page.url().includes("https://sparx-learning.com")) {
     await page.goto(loginHref, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
-  } else {
+  } else if (!page.url().includes("https://sparx-learning.com")) {
     await clickText(page, "log in", false);
   }
   await new Promise(r => setTimeout(r, 1200));
