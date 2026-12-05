@@ -153,10 +153,10 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     }
     return null;
   }).catch(() => null);
-  if (loginHref && !page.url().includes("https://sparx-learning.com")) {
-    await page.goto(loginHref, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
-  } else if (!page.url().includes("https://sparx-learning.com")) {
-    await clickText(page, "log in", false);
+  const curUrl = page.url();
+  if (!curUrl.includes("reader.sparx-learning.com") && !curUrl.includes("https://sparx-learning.com")) {
+    if (loginHref) await page.goto(loginHref, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
+    else await clickText(page, "log in", false);
   }
   await new Promise(r => setTimeout(r, 1200));
 
