@@ -201,13 +201,17 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       userSessions.delete(interaction.user.id);
       const files = [];
       if (page) {
-        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 5000))]).catch(() => null);
+        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
-        await page.close().catch(() => {});
+        page.close().catch(() => {});
         page = null;
       }
-      return await sendV2("❌ **Sparx Reader login failed:** " + err.message, files);
-    } finally { if (page) await page.close().catch(() => {}); }
+      await sendV2("❌ **Sparx Reader login failed:** " + err.message);
+      if (files.length > 0) {
+        await interaction.followUp({ content: "📸 **Screen at timeout/error:**", files, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
+      return;
+    } finally { if (page) page.close().catch(() => {}); }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
 
