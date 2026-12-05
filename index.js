@@ -149,17 +149,17 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let finished = false;
     let statusMsg = null;
 
-    const sendPlain = async (text, files = []) => {
-      if (finished && !text.startsWith("❌") && !text.startsWith("✅")) return;
+    const sendPlain = async (text, files = [], forceNew = false) => {
+      if (finished && !forceNew) return;
       try {
         if (!statusMsg) {
           statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
+        } else if (forceNew) {
+          await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
         } else {
           await statusMsg.edit({ content: text, files });
         }
-      } catch (_) {
-        await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
-      }
+      } catch (_) {}
     };
 
     const withStepTimeout = (promise, ms, label) =>
@@ -188,7 +188,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     }, 45000);
 
     try {
-      await sendPlain("🌐 Opening Sparx Reader...");
+      await sendPlain("⚙️ Starting browser...");
       browser = await withStepTimeout(getFastBrowser(), 12000, "Browser connection");
       if (finished) return;
       page = await withStepTimeout(browser.newPage(), 8000, "Opening browser tab");
@@ -251,7 +251,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page.close().catch(() => {});
         page = null;
       }
-      return await sendPlain("❌ Sparx Reader login failed: " + err.message, files);
+      return await sendPlain("❌ Sparx Reader login failed: " + err.message, files, true);
     } finally {
       clearTimeout(hardTimer);
       if (page) page.close().catch(() => {});

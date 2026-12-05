@@ -200,7 +200,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   if (typeof hardenPage === "function") await hardenPage(page);
 
   await onStatus("🌐 Opening Sparx Reader...");
-  await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
+  await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 12000 }).catch(e => { throw new Error("Could not load Sparx Reader (" + e.message + ")"); });
+  await onStatus("🔍 Loaded page: " + page.url());
 
   for (let c = 0; c < 10; c++) {
     const title = await page.title().catch(() => "");
