@@ -237,24 +237,28 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   if (await isLoggedIn()) return;
 
   // Click "Log in" if Sparx landed on a marketing/welcome screen
-  if (!page.url().includes("auth.")) {
-    await clickText(page, "log in", true) || await clickText(page, "student login", false);
-    await new Promise(r => setTimeout(r, 800));
-  }
-
-  // Click "Log in" if Sparx landed on a marketing/welcome screen
-  if (!page.url().includes("auth.")) {
-    await clickText(page, "log in", true) || await clickText(page, "student login", false);
-    await new Promise(r => setTimeout(r, 800));
-  }
-
-  // Click "Log in" if Sparx landed on a marketing/welcome screen
-  if (!page.url().includes("auth.")) {
-    await clickText(page, "log in", true) || await clickText(page, "student login", false);
-    await new Promise(r => setTimeout(r, 800));
+  if (!page.url().includes("auth.") && !(await isLoggedIn())) {
+    await onStatus("🖱️ Pressing Log in button...");
+    const authLink = await page.evaluate(() => {
+      for (const a of document.querySelectorAll("a[href]")) {
+        const h = (a.href || "").toLowerCase();
+        const t = (a.innerText || "").trim().toLowerCase();
+        if (h.includes("auth.sparx") || h.includes("/login") || t === "log in" || t === "student login" || t === "sign in") {
+          return a.href;
+        }
+      }
+      return null;
+    }).catch(() => null);
+    if (authLink) {
+      await page.goto(authLink, { waitUntil: "domcontentloaded", timeout: 12000 }).catch(() => {});
+    } else {
+      await clickText(page, "log in", false) || await clickText(page, "student login", false) || await clickText(page, "sign in", false);
+      await new Promise(r => setTimeout(r, 1200));
+    }
   }
 
   // Step 1: School selection
+  await onStatus("🔍 Looking for school input (" + page.url().split("?")[0] + ")...");
   const schoolInput = await findVisibleInput(page, [
     "input[placeholder*='school' i]",
     "input[aria-label*='school' i]",
