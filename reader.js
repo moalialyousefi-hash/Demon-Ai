@@ -118,9 +118,10 @@ async function clickText(page, targetLower, exact = false) {
   if (pt) { await page.mouse.click(pt.x, pt.y); return true; }
   return false;
 }
-async function loginToReader(page, school, username, password, isMicrosoft) {
+async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
   if (typeof hardenPage === "function") await hardenPage(page);
-  await page.goto("https://sparx-learning.com", { waitUntil: "networkidle2", timeout: 30000 });
+  await onStatus("🌐 Opening Sparx Reader...");
+  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 25000 });
 
   // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
   for (let c = 0; c < 8; c++) {
@@ -161,6 +162,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
 
   const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 10000 }).catch(() => null);
   if (schoolInput) {
+    await onStatus("🏫 Selecting school (" + school + ")...");
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
     await page.keyboard.type(school, { delay: 35 });
@@ -176,6 +178,7 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
 
   await dismiss();
 
+  await onStatus(isMicrosoft ? "🔑 Signing in with Microsoft..." : "🔑 Entering username & password...");
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
     const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { visible: true, timeout: 12000 }).catch(() => null);
@@ -203,7 +206,8 @@ async function loginToReader(page, school, username, password, isMicrosoft) {
     await clickText(page, "log in", false);
   }
 
-  for (let i = 0; i < 50; i++) {
+  await onStatus("⏳ Waiting for Sparx Reader dashboard...");
+  for (let i = 0; i < 35; i++) {
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;

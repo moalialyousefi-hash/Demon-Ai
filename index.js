@@ -149,7 +149,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await interaction.editReply('Connecting to Sparx Reader...');
       browser = await getFastBrowser();
       page = await browser.newPage();
-      await loginToReader(page, school, username, password, isMicrosoft);
+      await loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {}));
       await interaction.editReply('Scanning your Sparx Reader bookshelf...');
       let scraped = { name: "Student", coverImg: null, books: [] };
       for (let attempt = 0; attempt < 8; attempt++) {
