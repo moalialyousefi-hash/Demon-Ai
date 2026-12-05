@@ -11,31 +11,30 @@ const cookieJar = new Map();
 
 let sharedBrowser = null;
 async function getFastBrowser() {
+  if (process.env.BROWSERLESS_URL) {
+    console.log("[STEP] Connecting fresh to Browserless...");
+    const ws = process.env.BROWSERLESS_URL.trim().startsWith("ws")
+      ? process.env.BROWSERLESS_URL.trim()
+      : "wss://production-lon.browserless.io?token=" + process.env.BROWSERLESS_URL.trim();
+    return await puppeteer.connect({ browserWSEndpoint: ws, protocolTimeout: 20000 });
+  }
   if (sharedBrowser && sharedBrowser.connected) {
     return sharedBrowser;
   }
   sharedBrowser = null;
-  if (process.env.BROWSERLESS_URL) {
-    console.log("[STEP] Connecting to Browserless...");
-    const ws = process.env.BROWSERLESS_URL.trim().startsWith("ws")
-      ? process.env.BROWSERLESS_URL.trim()
-      : "wss://production-lon.browserless.io?token=" + process.env.BROWSERLESS_URL.trim();
-    sharedBrowser = await puppeteer.connect({ browserWSEndpoint: ws, protocolTimeout: 20000 });
-  } else {
-    console.log("[STEP] Launching warm Chromium...");
-    const fsLocal = require("fs");
-    for (const lock of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
-      try { fsLocal.unlinkSync("/tmp/sparx_chrome_cache/" + lock); } catch (_) {}
-    }
-    sharedBrowser = await puppeteer.launch({
-      headless: true,
-      userDataDir: "/tmp/sparx_chrome_cache",
-      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
-      timeout: 15000,
-      protocolTimeout: 20000,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-zygote", "--disable-extensions", "--disable-background-networking", "--renderer-process-limit=2"]
-    });
+  console.log("[STEP] Launching warm Chromium...");
+  const fsLocal = require("fs");
+  for (const lock of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
+    try { fsLocal.unlinkSync("/tmp/sparx_chrome_cache/" + lock); } catch (_) {}
   }
+  sharedBrowser = await puppeteer.launch({
+    headless: true,
+    userDataDir: "/tmp/sparx_chrome_cache",
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+    timeout: 15000,
+    protocolTimeout: 20000,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--no-zygote", "--disable-extensions", "--disable-background-networking", "--renderer-process-limit=2"]
+  });
   sharedBrowser.on("disconnected", () => { sharedBrowser = null; });
   return sharedBrowser;
 }

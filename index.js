@@ -256,6 +256,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     } finally {
       clearTimeout(hardTimer);
       if (page) page.close().catch(() => {});
+      if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
     }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
