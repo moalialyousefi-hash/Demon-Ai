@@ -121,7 +121,7 @@ async function clickText(page, targetLower, exact = false) {
 async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
   if (typeof hardenPage === "function") await hardenPage(page);
   await onStatus("🌐 Opening Sparx Reader...");
-  await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 25000 });
+  await page.goto("https://reader.sparx-learning.com/", { waitUntil: "domcontentloaded", timeout: 25000 });
 
   // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
   for (let c = 0; c < 8; c++) {
@@ -142,7 +142,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
     const t = (document.body?.innerText || "").toLowerCase();
     if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx")) return false;
-    return u.includes("https://sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
+    return u.includes("reader.sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
   }).catch(() => false);
 
   await dismiss();

@@ -146,13 +146,12 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft, platform: 'reader' });
     let browser, page;
     try {
-      await interaction.editReply('Connecting to Sparx Reader...');
+      await Promise.race([
+        (async () => {
+          await interaction.editReply('Connecting to Sparx Reader...');
       browser = await getFastBrowser();
       page = await browser.newPage();
-      await Promise.race([
-        loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {})),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out at " + page.url())), 15000))
-      ]);
+      await loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {}));
       await interaction.editReply('Scanning your Sparx Reader bookshelf...');
       let scraped = { name: "Student", coverImg: null, books: [] };
       for (let attempt = 0; attempt < 8; attempt++) {
@@ -198,13 +197,19 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       saveState();
       await interaction.editReply('✅ Connected to Sparx Reader!').catch(() => {});
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+        })(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out after 45s at " + (page ? page.url() : "unknown") + " — auto logged out")), 45000))
+      ]);
     } catch (err) {
+      userSessions.delete(interaction.user.id);
       const files = [];
       if (page) {
         const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
+        await page.close().catch(() => {});
+        page = null;
       }
-      return await interaction.editReply({ content: "Sparx Reader login failed: " + err.message, files });
+      return await interaction.editReply({ content: "❌ Sparx Reader login failed: " + err.message, files });
     } finally { if (page) await page.close().catch(() => {}); }
   }
   upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
