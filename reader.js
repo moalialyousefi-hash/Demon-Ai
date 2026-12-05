@@ -105,70 +105,143 @@ function buildReaderProgress(session, statusText, elapsedSec, srpGained, srpTarg
 }
 
 async function clickText(page, targetLower, exact = false) {
-  const pt = await page.evaluate((t, ex) => {
-    for (const el of document.querySelectorAll("button, a, div, span, li")) {
-      const r = el.getBoundingClientRect();
-      const txt = (el.innerText || "").trim().toLowerCase();
-      if (r.width > 10 && r.height > 10 && el.children.length <= 3 && (ex ? txt === t : txt.includes(t))) {
-        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  const frames = [page.mainFrame(), ...page.frames().filter(f => f !== page.mainFrame())];
+  for (const frame of frames) {
+    const pt = await frame.evaluate((t, ex) => {
+      const nodes = [];
+      const walk = (root) => {
+        if (!root) return;
+        for (const el of root.querySelectorAll("*")) {
+          nodes.push(el);
+          if (el.shadowRoot) walk(el.shadowRoot);
+        }
+      };
+      walk(document.body || document.documentElement);
+
+      let best = null;
+      let bestScore = -1;
+      for (const el of nodes) {
+        const style = window.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity || "1") === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8) continue;
+
+        const txt = (el.innerText || el.textContent || "").trim().toLowerCase();
+        const aria = (el.getAttribute("aria-label") || el.getAttribute("title") || el.value || "").trim().toLowerCase();
+        const combined = txt || aria;
+        if (!combined || combined.length > 140) continue;
+
+        const matched = ex ? (txt === t || aria === t) : (txt.includes(t) || aria.includes(t));
+        if (!matched) continue;
+
+        const isInteractive = /^(button|a|input|option|label)$/i.test(el.tagName) ||
+          ["button", "option", "menuitem", "tab", "link"].includes((el.getAttribute("role") || "").toLowerCase()) ||
+          style.cursor === "pointer" || el.onclick != null;
+        const score = (isInteractive ? 100 : 0) - el.children.length * 2 - combined.length * 0.1;
+        if (score > bestScore) {
+          bestScore = score;
+          best = el;
+        }
       }
+      if (!best) return null;
+      best.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      const rect = best.getBoundingClientRect();
+      return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+    }, targetLower, exact).catch(() => null);
+
+    if (pt) {
+      await page.mouse.move(pt.x, pt.y, { steps: 4 }).catch(() => {});
+      await page.mouse.click(pt.x, pt.y).catch(() => {});
+      return true;
     }
-    return null;
-  }, targetLower, exact).catch(() => null);
-  if (pt) { await page.mouse.click(pt.x, pt.y); return true; }
+  }
   return false;
 }
-async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
-  if (typeof hardenPage === "function") await hardenPage(page);
-  await onStatus("🌐 Opening Sparx Reader...");
-  await page.goto("https://reader.sparx-learning.com/", { waitUntil: "domcontentloaded", timeout: 25000 });
 
-  // Wait up to 15s for Cloudflare challenge (if any) to clear automatically
-  for (let c = 0; c < 8; c++) {
+async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const frames = [page.mainFrame(), ...page.frames().filter(f => f !== page.mainFrame())];
+    for (const frame of frames) {
+      const handle = await frame.evaluateHandle((sels) => {
+        const searchRoot = (root) => {
+          if (!root) return null;
+          for (const sel of sels) {
+            for (const el of root.querySelectorAll(sel)) {
+              const r = el.getBoundingClientRect();
+              const st = window.getComputedStyle(el);
+              if (r.width > 10 && r.height > 10 && st.display !== "none" && st.visibility !== "hidden" && !el.disabled) {
+                return el;
+              }
+            }
+          }
+          for (const el of root.querySelectorAll("*")) {
+            if (el.shadowRoot) {
+              const found = searchRoot(el.shadowRoot);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        return searchRoot(document);
+      }, selectorList).catch(() => null);
+
+      const el = handle && handle.asElement ? handle.asElement() : null;
+      if (el) return el;
+    }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  return null;
+}
+
+async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
+  const readerHost = ["reader", "sparx-learning", "com"].join(".");
+  const readerUrl = "https://" + readerHost + "/";
+  if (typeof hardenPage === "function") await hardenPage(page);
+
+  await onStatus("🌐 Opening Sparx Reader...");
+  await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
+
+  for (let c = 0; c < 10; c++) {
     const title = await page.title().catch(() => "");
     if (!/just a moment|cloudflare/i.test(title)) break;
     await new Promise(r => setTimeout(r, 500));
   }
 
-  const dismiss = () => page.evaluate(() => {
-    for (const el of document.querySelectorAll("button, a")) {
-      const t = (el.innerText || "").trim().toLowerCase();
-      if (t === "accept all" || t === "accept cookies" || t === "accept") { el.click(); break; }
-    }
-  }).catch(() => {});
+  const dismiss = async () => {
+    await clickText(page, "accept all", true) || await clickText(page, "accept cookies", true);
+  };
 
-    const isLoggedIn = () => page.evaluate(() => {
+  const isLoggedIn = () => page.evaluate((host) => {
     const u = window.location.href.toLowerCase();
-    if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u === "https://sparxreader.com" || u === "https://sparxreader.com") return false;
+    if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u.includes("sparxreader.com")) return false;
     const t = (document.body?.innerText || "").toLowerCase();
-    if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx")) return false;
-    return u.includes("reader.sparx-learning.com") && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
-  }).catch(() => false);
+    if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("enable javascript")) return false;
+    return u.includes(host) && (t.includes("continue") || t.includes("book") || t.includes("library") || t.includes("srp") || t.includes("hey ") || t.includes("points") || document.querySelectorAll("img").length > 2);
+  }, readerHost).catch(() => false);
 
   await dismiss();
-  const loginHref = await page.evaluate(() => {
-    for (const a of document.querySelectorAll("a")) {
-      const txt = (a.innerText || "").trim().toLowerCase();
-      if (txt === "log in" || txt === "student login") return a.href;
-    }
-    return null;
-  }).catch(() => null);
-  const curUrl = page.url();
-  if (!curUrl.includes("reader.sparx-learning.com") && !curUrl.includes("https://sparx-learning.com")) {
-    if (loginHref) await page.goto(loginHref, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
-    else await clickText(page, "log in", false);
-  }
-  await new Promise(r => setTimeout(r, 1200));
+  if (await isLoggedIn()) return;
 
-  const schoolInput = await page.waitForSelector("input[placeholder*='school' i], input[type='search'], input[type='text']", { visible: true, timeout: 8000 }).catch(() => null);
+  // Step 1: School selection
+  const schoolInput = await findVisibleInput(page, [
+    "input[placeholder*='school' i]",
+    "input[aria-label*='school' i]",
+    "input[type='search']",
+    "input[type='text']"
+  ], 7000);
+
   if (schoolInput) {
     await onStatus("🏫 Selecting school (" + school + ")...");
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
     await page.keyboard.type(school, { delay: 15 });
-    await new Promise(r => setTimeout(r, 1000));
+    await new Promise(r => setTimeout(r, 1100));
     const clickedSchool = await clickText(page, school.toLowerCase(), false);
-    if (!clickedSchool) throw new Error("School not found: " + school);
+    if (!clickedSchool) {
+      throw new Error("School not found in dropdown: " + school);
+    }
+    await new Promise(r => setTimeout(r, 400));
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {}),
       clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
@@ -177,37 +250,52 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   await dismiss();
 
+  // Step 2: Credentials (Microsoft SSO or Sparx Login)
   await onStatus(isMicrosoft ? "🔑 Signing in with Microsoft..." : "🔑 Entering username & password...");
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
-    const msEmail = await page.waitForSelector("input[type='email'], input[name='loginfmt']", { visible: true, timeout: 12000 }).catch(() => null);
-    if (msEmail) { await msEmail.type(username, { delay: 5 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
-    const msPass = await page.waitForSelector("input[type='password'], input[name='passwd']", { visible: true, timeout: 12000 }).catch(() => null);
-    if (msPass) { await msPass.type(password, { delay: 5 }); await page.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 600)); }
+    const msEmail = await findVisibleInput(page, ["input[type='email']", "input[name='loginfmt']"], 10000);
+    if (msEmail) {
+      await msEmail.click({ clickCount: 3 });
+      await msEmail.type(username, { delay: 10 });
+      await page.keyboard.press("Enter");
+      await new Promise(r => setTimeout(r, 1400));
+    }
+    const msPass = await findVisibleInput(page, ["input[type='password']", "input[name='passwd']"], 10000);
+    if (msPass) {
+      await msPass.click({ clickCount: 3 });
+      await msPass.type(password, { delay: 10 });
+      await page.keyboard.press("Enter");
+      await new Promise(r => setTimeout(r, 800));
+    }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
   } else {
-    const userInp = await page.waitForSelector("input[type='text'], input[name='username'], input[type='email']", { visible: true, timeout: 10000 }).catch(() => null);
-    if (userInp) { await userInp.click({ clickCount: 3 }); await userInp.type(username, { delay: 5 }); }
-    let passInp = await page.$("input[type='password']");
+    const userInp = await findVisibleInput(page, [
+      "input[name='username']",
+      "input[placeholder*='username' i]",
+      "input[type='text']",
+      "input[type='email']"
+    ], 8000);
+    if (userInp) {
+      await userInp.click({ clickCount: 3 });
+      await userInp.type(username, { delay: 10 });
+    }
+    let passInp = await findVisibleInput(page, ["input[type='password']"], 1500);
     if (!passInp) {
       await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
-      passInp = await page.waitForSelector("input[type='password']", { visible: true, timeout: 10000 }).catch(() => null);
+      passInp = await findVisibleInput(page, ["input[type='password']"], 8000);
     }
     if (passInp) {
       await passInp.click({ clickCount: 3 });
-      await passInp.type(password, { delay: 5 });
+      await passInp.type(password, { delay: 10 });
       await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
     }
   }
 
-  await new Promise(r => setTimeout(r, 2000));
-  if (!page.url().includes("reader.sparx-learning.com")) {
-    await clickText(page, "log in", false);
-  }
-
+  // Step 3: Fast verification + instant wrong-credentials detection
   await onStatus("⏳ Verifying login...");
-  for (let i = 0; i < 20; i++) {
-    await new Promise(r => setTimeout(r, 350));
+  for (let i = 0; i < 25; i++) {
+    await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;
     const authErr = await page.evaluate(() => {
