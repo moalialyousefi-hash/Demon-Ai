@@ -13,9 +13,10 @@ let sharedBrowser = null;
 async function getFastBrowser() {
   if (process.env.BROWSERLESS_URL) {
     console.log("[STEP] Connecting fresh to Browserless...");
-    const ws = process.env.BROWSERLESS_URL.trim().startsWith("ws")
+    let ws = process.env.BROWSERLESS_URL.trim().startsWith("ws")
       ? process.env.BROWSERLESS_URL.trim()
       : "wss://production-lon.browserless.io?token=" + process.env.BROWSERLESS_URL.trim();
+    if (!ws.includes("stealth=")) ws += (ws.includes("?") ? "&" : "?") + "stealth=true";
     return await puppeteer.connect({ browserWSEndpoint: ws, protocolTimeout: 20000 });
   }
   if (sharedBrowser && sharedBrowser.connected) {
