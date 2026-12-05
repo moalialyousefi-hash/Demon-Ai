@@ -149,7 +149,10 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await interaction.editReply('Connecting to Sparx Reader...');
       browser = await getFastBrowser();
       page = await browser.newPage();
-      await loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {}));
+      await Promise.race([
+        loginToReader(page, school, username, password, isMicrosoft, (msg) => interaction.editReply(msg).catch(() => {})),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out at " + page.url())), 15000))
+      ]);
       await interaction.editReply('Scanning your Sparx Reader bookshelf...');
       let scraped = { name: "Student", coverImg: null, books: [] };
       for (let attempt = 0; attempt < 8; attempt++) {
@@ -198,7 +201,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     } catch (err) {
       const files = [];
       if (page) {
-        const buf = await page.screenshot({ type: "png" }).catch(() => null);
+        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
       }
       return await interaction.editReply({ content: "Sparx Reader login failed: " + err.message, files });
