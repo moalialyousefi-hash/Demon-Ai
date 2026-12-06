@@ -292,19 +292,29 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   // Step 2: Credentials (Microsoft SSO or Sparx Login)
   await onStatus(isMicrosoft ? "🔑 Signing in with Microsoft..." : "🔑 Entering username & password...");
+  const reactFill = async (elHandle, val) => {
+    await elHandle.click({ clickCount: 3 }).catch(() => {});
+    await elHandle.evaluate((el, v) => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+      if (setter) setter.call(el, v);
+      else el.value = v;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }, val).catch(() => {});
+    await elHandle.type("", { delay: 5 }).catch(() => {});
+  };
+
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
     const msEmail = await findVisibleInput(page, ["input[type='email']", "input[name='loginfmt']"], 10000);
     if (msEmail) {
-      await msEmail.click({ clickCount: 3 });
-      await msEmail.type(username, { delay: 10 });
+      await reactFill(msEmail, username);
       await page.keyboard.press("Enter");
       await new Promise(r => setTimeout(r, 1400));
     }
     const msPass = await findVisibleInput(page, ["input[type='password']", "input[name='passwd']"], 10000);
     if (msPass) {
-      await msPass.click({ clickCount: 3 });
-      await msPass.type(password, { delay: 10 });
+      await reactFill(msPass, password);
       await page.keyboard.press("Enter");
       await new Promise(r => setTimeout(r, 800));
     }
@@ -312,36 +322,35 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   } else {
     const userInp = await findVisibleInput(page, [
       "input[name='username']",
+      "input[id*='user' i]",
       "input[placeholder*='username' i]",
       "input[type='text']",
       "input[type='email']"
     ], 8000);
-    if (userInp) {
-      await userInp.click({ clickCount: 3 });
-      await userInp.type(username, { delay: 10 });
-    }
+    if (userInp) await reactFill(userInp, username);
+
     let passInp = await findVisibleInput(page, ["input[type='password']"], 1500);
     if (!passInp) {
       await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
       passInp = await findVisibleInput(page, ["input[type='password']"], 8000);
     }
     if (passInp) {
-      await passInp.click({ clickCount: 3 });
-      await passInp.type(password, { delay: 10 });
-      await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await page.keyboard.press("Enter");
+      await reactFill(passInp, password);
+      await new Promise(r => setTimeout(r, 300));
+      const clickedSubmit = await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await clickText(page, "submit", true);
+      if (!clickedSubmit) {
+        await passInp.evaluate(el => el.form && (el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit())).catch(() => {});
+        await page.keyboard.press("Enter").catch(() => {});
+      }
     }
   }
 
   // Step 3: Fast verification + instant wrong-credentials detection
   await onStatus("⏳ Verifying login (" + page.url().split("?")[0] + ")...");
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 25; i++) {
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;
-    // If redirected to Sparx Learning portal/hub after SSO/login, click the Sparx Reader task/app card
-    if (page.url().includes("sparx-learning.com") && !page.url().includes("auth.")) {
-      await clickText(page, "sparx reader", false);
-    }
     const authErr = await page.evaluate(() => {
       const t = (document.body?.innerText || "").toLowerCase();
       if (/incorrect username|incorrect password|username or password is incorrect|invalid credentials|not recognised|not recognized|account or password is incorrect|couldn.t find an account|enter a valid email/.test(t)) return "Wrong username or password";
@@ -350,7 +359,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     }).catch(() => null);
     if (authErr) throw new Error(authErr);
   }
-  const url = page.url();
+  const url = page.url().split("?")[0];
   const bodySnippet = await page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")).catch(() => "");
   throw new Error("Login stuck at " + url + " (" + bodySnippet + ")");
 }

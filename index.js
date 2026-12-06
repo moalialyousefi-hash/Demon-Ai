@@ -149,25 +149,17 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let finished = false;
     let statusMsg = null;
 
-    const sendPlain = async (text, files = [], forceNew = false) => {
-      if (finished && !forceNew) return;
+    const sendPlain = async (text, files = []) => {
       try {
-        if (!statusMsg || forceNew) {
-          const msg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
-          if (!statusMsg) statusMsg = msg;
+        if (!statusMsg) {
+          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
         } else {
           await interaction.webhook.editMessage(statusMsg.id, { content: text, files });
         }
-      } catch (e) {
+      } catch (_) {
         await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     };
-
-    const withStepTimeout = (promise, ms, label) =>
-      Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error(label + " timed out after " + (ms / 1000) + "s")), ms))
-      ]);
 
     const notifyError = async (text, files) => {
       const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
@@ -183,21 +175,28 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       finished = true;
       userSessions.delete(interaction.user.id);
       const files = [];
-      const where = page ? page.url() : "connecting to browser";
+      const where = page ? page.url().split("?")[0] : "connecting to browser";
       if (page) {
-        const buf = await withStepTimeout(page.screenshot({ type: "png" }), 3500, "Screenshot").catch(() => null);
+        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
         page.close().catch(() => {});
         page = null;
       }
+      if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
       await notifyError("❌ Sparx Reader login timed out after 45s (" + where + ") — auto logged out.", files);
     }, 45000);
 
     try {
       await sendPlain("⚙️ Starting browser...");
-      browser = await withStepTimeout(getFastBrowser(), 12000, "Browser connection");
+      browser = await Promise.race([
+        getFastBrowser(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Browser connection timed out after 12s")), 12000))
+      ]);
       if (finished) return;
-      page = await withStepTimeout(browser.newPage(), 8000, "Opening browser tab");
+      page = await Promise.race([
+        browser.newPage(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Opening browser tab timed out after 8s")), 8000))
+      ]);
       if (finished) return;
 
       await loginToReader(page, school, username, password, isMicrosoft, (msg) => sendPlain(msg));
@@ -246,25 +245,25 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await sendPlain("✅ Connected to Sparx Reader!");
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     } catch (err) {
-      if (finished) return;
-      finished = true;
-      clearTimeout(hardTimer);
-      userSessions.delete(interaction.user.id);
-      const files = [];
-      if (page) {
-        const buf = await withStepTimeout(page.screenshot({ type: "png" }), 3500, "Screenshot").catch(() => null);
-        if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
-        page.close().catch(() => {});
-        page = null;
-      }
-      return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
-    } finally {
-      clearTimeout(hardTimer);
-      if (page) page.close().catch(() => {});
-      if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
-    }
-  }
-  upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
+if (finished) return;
+finished = true;
+clearTimeout(hardTimer);
+userSessions.delete(interaction.user.id);
+const files = [];
+if (page) {
+const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
+if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
+page.close().catch(() => {});
+page = null;
+}
+return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
+} finally {
+clearTimeout(hardTimer);
+if (page) page.close().catch(() => {});
+if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
+}
+}
+upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
 
   let browser;
   let page;
