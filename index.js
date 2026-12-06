@@ -169,23 +169,28 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         new Promise((_, reject) => setTimeout(() => reject(new Error(label + " timed out after " + (ms / 1000) + "s")), ms))
       ]);
 
+    const notifyError = async (text, files) => {
+      const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
+      if (!sent) {
+        await interaction.user.send({ content: text, files }).catch(async () => {
+          if (interaction.channel) await interaction.channel.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => {});
+        });
+      }
+    };
+
     const hardTimer = setTimeout(async () => {
       if (finished) return;
       finished = true;
       userSessions.delete(interaction.user.id);
       const files = [];
+      const where = page ? page.url() : "connecting to browser";
       if (page) {
         const buf = await withStepTimeout(page.screenshot({ type: "png" }), 3500, "Screenshot").catch(() => null);
         if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
         page.close().catch(() => {});
         page = null;
       }
-      const where = page ? page.url() : "connecting to browser";
-      await interaction.followUp({
-        content: "❌ Sparx Reader login timed out after 45s (" + where + ") — auto logged out.",
-        files,
-        flags: MessageFlags.Ephemeral
-      }).catch(() => {});
+      await notifyError("❌ Sparx Reader login timed out after 45s (" + where + ") — auto logged out.", files);
     }, 45000);
 
     try {
@@ -252,7 +257,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page.close().catch(() => {});
         page = null;
       }
-      return await interaction.followUp({ content: "❌ Sparx Reader login failed: " + err.message, files, flags: MessageFlags.Ephemeral }).catch(() => {});
+      return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
     } finally {
       clearTimeout(hardTimer);
       if (page) page.close().catch(() => {});

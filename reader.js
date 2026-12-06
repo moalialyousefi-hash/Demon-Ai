@@ -225,15 +225,18 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await clickText(page, "accept all", true) || await clickText(page, "accept cookies", true);
   };
 
-  const isLoggedIn = () => page.evaluate((host) => {
-    const u = window.location.href.toLowerCase();
-    if (!u.includes(host)) return false;
-    if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u.includes("sparxreader.com")) return false;
-    const t = (document.body?.innerText || "").toLowerCase();
-    if (!t || t.length < 15) return false;
-    if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("enable javascript") || t.includes("just a moment")) return false;
-    return true;
-  }, readerHost).catch(() => false);
+  const isLoggedIn = () => Promise.race([
+    page.evaluate((host) => {
+      const u = window.location.href.toLowerCase();
+      if (!u.includes(host)) return false;
+      if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u.includes("sparxreader.com")) return false;
+      const t = (document.body?.innerText || "").toLowerCase();
+      if (!t || t.length < 15) return false;
+      if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("enable javascript") || t.includes("just a moment")) return false;
+      return true;
+    }, readerHost),
+    new Promise(r => setTimeout(() => r(false), 1500))
+  ]).catch(() => false);
 
   await dismiss();
   if (await isLoggedIn()) return;
@@ -330,7 +333,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   }
 
   // Step 3: Fast verification + instant wrong-credentials detection
-  await onStatus("⏳ Verifying login...");
+  await onStatus("⏳ Verifying login (" + page.url().split("?")[0] + ")...");
   for (let i = 0; i < 30; i++) {
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
