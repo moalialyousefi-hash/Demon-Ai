@@ -164,9 +164,11 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     const notifyError = async (text, files) => {
       const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
       if (!sent) {
-        await interaction.user.send({ content: text, files }).catch(async () => {
-          if (interaction.channel) await interaction.channel.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => {});
-        });
+        const dmSent = await interaction.user.send({ content: text, files }).catch(() => null);
+        if (!dmSent && interaction.channelId) {
+          const ch = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
+          if (ch) await ch.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => {});
+        }
       }
     };
 

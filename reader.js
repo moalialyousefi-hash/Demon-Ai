@@ -374,16 +374,22 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await new Promise(r => setTimeout(r, 400));
     await dismiss();
     if (await isLoggedIn()) return;
-    const authErr = await page.evaluate(() => {
-      const t = (document.body?.innerText || "").toLowerCase();
-      if (/incorrect username|incorrect password|username or password is incorrect|invalid credentials|not recognised|not recognized|account or password is incorrect|couldn.t find an account|enter a valid email/.test(t)) return "Wrong username or password";
-      if (/no schools found|no matching schools/.test(t)) return "Wrong school name";
-      return null;
-    }).catch(() => null);
+    const authErr = await Promise.race([
+      page.evaluate(() => {
+        const t = (document.body?.innerText || "").toLowerCase();
+        if (/incorrect username|incorrect password|username or password is incorrect|invalid credentials|not recognised|not recognized|account or password is incorrect|couldn.t find an account|enter a valid email/.test(t)) return "Wrong username or password";
+        if (/no schools found|no matching schools/.test(t)) return "Wrong school name";
+        return null;
+      }),
+      new Promise(r => setTimeout(() => r(null), 2000))
+    ]).catch(() => null);
     if (authErr) throw new Error(authErr);
   }
   const url = page.url().split("?")[0];
-  const bodySnippet = await page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")).catch(() => "");
+  const bodySnippet = await Promise.race([
+    page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")),
+    new Promise(r => setTimeout(() => r("page still loading"), 2000))
+  ]).catch(() => "");
   throw new Error("Login stuck at " + url + " (" + bodySnippet + ")");
 }
 
