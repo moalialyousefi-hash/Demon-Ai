@@ -315,29 +315,23 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   // Step 2: Credentials (Microsoft SSO or Sparx Login)
   await onStatus(isMicrosoft ? "🔑 Signing in with Microsoft..." : "🔑 Entering username & password...");
-  const reactFill = async (elHandle, val) => {
+  const realType = async (elHandle, val) => {
     await elHandle.click({ clickCount: 3 }).catch(() => {});
-    await elHandle.evaluate((el, v) => {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-      if (setter) setter.call(el, v);
-      else el.value = v;
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    }, val).catch(() => {});
-    await elHandle.type("", { delay: 5 }).catch(() => {});
+    await page.keyboard.press("Backspace").catch(() => {});
+    await elHandle.type(val, { delay: 18 });
   };
 
   if (isMicrosoft) {
     await clickText(page, "microsoft", false);
     const msEmail = await findVisibleInput(page, ["input[type='email']", "input[name='loginfmt']"], 10000);
     if (msEmail) {
-      await reactFill(msEmail, username);
+      await realType(msEmail, username);
       await page.keyboard.press("Enter");
       await new Promise(r => setTimeout(r, 1400));
     }
     const msPass = await findVisibleInput(page, ["input[type='password']", "input[name='passwd']"], 10000);
     if (msPass) {
-      await reactFill(msPass, password);
+      await realType(msPass, password);
       await page.keyboard.press("Enter");
       await new Promise(r => setTimeout(r, 800));
     }
@@ -349,21 +343,22 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       "input[placeholder*='username' i]",
       "input[type='text']",
       "input[type='email']"
-    ], 8000);
-    if (userInp) await reactFill(userInp, username);
+    ], 10000);
+    if (userInp) await realType(userInp, username);
 
     let passInp = await findVisibleInput(page, ["input[type='password']"], 1500);
     if (!passInp) {
       await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
-      passInp = await findVisibleInput(page, ["input[type='password']"], 8000);
+      passInp = await findVisibleInput(page, ["input[type='password']"], 10000);
     }
     if (passInp) {
-      await reactFill(passInp, password);
+      await realType(passInp, password);
       await new Promise(r => setTimeout(r, 300));
-      const clickedSubmit = await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await clickText(page, "submit", true);
-      if (!clickedSubmit) {
-        await passInp.evaluate(el => el.form && (el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit())).catch(() => {});
-        await page.keyboard.press("Enter").catch(() => {});
+      const submitted = await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await clickText(page, "submit", true);
+      if (!submitted) {
+        const btn = await page.$("button[type='submit'], input[type='submit']").catch(() => null);
+        if (btn) await btn.click().catch(() => {});
+        else await page.keyboard.press("Enter").catch(() => {});
       }
     }
   }
@@ -371,9 +366,12 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   // Step 3: Fast verification + instant wrong-credentials detection
   await onStatus("⏳ Verifying login (" + page.url().split("?")[0] + ")...");
   for (let i = 0; i < 25; i++) {
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, 450));
     await dismiss();
     if (await isLoggedIn()) return;
+    if (i === 8 && page.url().includes("https://sparx-learning.com")) {
+      await clickText(page, "log in", true) || await page.keyboard.press("Enter").catch(() => {});
+    }
     const authErr = await Promise.race([
       page.evaluate(() => {
         const t = (document.body?.innerText || "").toLowerCase();
