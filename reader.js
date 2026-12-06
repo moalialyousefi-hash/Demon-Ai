@@ -262,30 +262,53 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     }
   }
 
-  // Step 1: School selection
+  // Step 1: School selection (selectschool.sparx-learning.com)
   await onStatus("🔍 Looking for school input (" + page.url().split("?")[0] + ")...");
   const schoolInput = await findVisibleInput(page, [
     "input[placeholder*='school' i]",
     "input[aria-label*='school' i]",
     "input[type='search']",
     "input[type='text']"
-  ], 7000);
+  ], 12000);
 
   if (schoolInput) {
     await onStatus("🏫 Selecting school (" + school + ")...");
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 15 });
-    await new Promise(r => setTimeout(r, 1100));
-    const clickedSchool = await clickText(page, school.toLowerCase(), false);
-    if (!clickedSchool) {
-      throw new Error("School not found in dropdown: " + school);
+    await page.keyboard.type(school, { delay: 25 });
+    await new Promise(r => setTimeout(r, 1400));
+
+    // Click the dropdown option (skipping the <input> itself)
+    const picked = await page.evaluate((target) => {
+      const t = target.toLowerCase();
+      for (const el of document.querySelectorAll("[role='option'], li, button, a, div[class*='option' i], div[class*='item' i], div[class*='result' i]")) {
+        if (el.tagName === "INPUT" || el.querySelector("input")) continue;
+        const r = el.getBoundingClientRect();
+        const txt = (el.innerText || "").trim().toLowerCase();
+        if (r.width > 20 && r.height > 15 && txt.includes(t) && txt.length < 150) {
+          el.scrollIntoView({ block: "center" });
+          el.click();
+          return true;
+        }
+      }
+      return false;
+    }, school).catch(() => false);
+
+    if (!picked) {
+      await page.keyboard.press("ArrowDown").catch(() => {});
+      await page.keyboard.press("Enter").catch(() => {});
     }
-    await new Promise(r => setTimeout(r, 400));
+
+    await new Promise(r => setTimeout(r, 500));
     await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {}),
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
       clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
     ]);
+    await new Promise(r => setTimeout(r, 800));
+  }
+
+  if (page.url().includes("selectschool")) {
+    throw new Error("Could not get past school selection (" + school + ") on selectschool.sparx-learning.com");
   }
 
   await dismiss();
