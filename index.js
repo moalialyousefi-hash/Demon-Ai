@@ -215,7 +215,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
           const found = [];
           const seen = new Set();
           for (const img of document.querySelectorAll("img[alt]")) {
-            const alt = (img.getAttribute("alt") || "").trim();
+            const alt = (img.getAttribute("alt") || "").replace(/\s*book cover$/i, "").trim();
             if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp/i.test(alt) && !seen.has(alt.toLowerCase())) {
               seen.add(alt.toLowerCase());
               found.push({ title: alt, cover: img.src || null });
@@ -223,7 +223,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
           }
           for (const el of document.querySelectorAll("h1, h2, h3, h4, [aria-label], [class*='title' i], [class*='book' i]")) {
             const raw = (el.getAttribute("aria-label") || el.innerText || "").split("\n").at(0).trim();
-            if (raw.length > 2 && raw.length < 85 && !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |choose|select|welcome|recently/i.test(raw) && !seen.has(raw.toLowerCase())) {
+            if (raw.length > 2 && raw.length < 85 && !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |good morning|good afternoon|good evening|gold reader|silver reader|bronze reader|current task|choose|select|welcome|recently/i.test(raw) && !seen.has(raw.toLowerCase())) {
               seen.add(raw.toLowerCase());
               const cardImg = el.closest("div, li, a, section")?.querySelector("img")?.src || null;
               found.push({ title: raw, cover: cardImg });
