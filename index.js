@@ -248,15 +248,9 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let finished = false;
     let statusMsg = null;
     let diagnosticMsg = null;
-    const sendPlain = async (text, files = []) => {
+    const sendPlain = async (text) => {
+      // Keep detailed diagnostics in the Railway logs, not as extra Discord messages.
       console.log("[READER STATUS]", text);
-      try {
-        if (!diagnosticMsg) {
-          diagnosticMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
-        } else {
-          await interaction.webhook.editMessage(diagnosticMsg.id, { content: text, files });
-        }
-      } catch (_) {}
     };
     const sendLoginCard = async (percent, status) => {
       const payload = buildProgressCard({
@@ -420,11 +414,13 @@ finished = true;
 clearTimeout(hardTimer);
 userSessions.delete(interaction.user.id);
 const files = [];
-if (page) {
+if (page && !liveToken) {
 const buf = await Promise.race([page.screenshot({ type: "jpeg", quality: 80 }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
 if (buf) files.push({ attachment: buf, name: "login-error.jpg" });
 page.close().catch(() => {});
 page = null;
+} else if (page && liveToken) {
+  keepLiveOpen = true;
 }
 return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
 } finally {
