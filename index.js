@@ -1,9 +1,104 @@
+require('dotenv').config();
+const crypto = require('crypto');
 const { buildProgressCard } = require("./progress-card");
 const activeTasks = new Map();
+const liveViewers = new Map();
 const http = require('http');
-http.createServer((req, res) => res.end('Demon AI is online!')).listen(process.env.PORT || 3000, '0.0.0.0');
 
-require('dotenv').config();
+function stopLiveViewer(token) {
+  const viewer = liveViewers.get(token);
+  if (viewer?.expiryTimer) clearTimeout(viewer.expiryTimer);
+  liveViewers.delete(token);
+}
+
+function registerLiveViewer(page, userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const viewer = { page, userId, expiryTimer: null };
+  viewer.expiryTimer = setTimeout(() => stopLiveViewer(token), 5 * 60 * 1000);
+  liveViewers.set(token, viewer);
+  return token;
+}
+
+async function maskLiveInputs(page) {
+  for (const frame of page.frames()) {
+    await frame.evaluate(() => {
+      if (document.getElementById('demon-live-mask')) return;
+      const style = document.createElement('style');
+      style.id = 'demon-live-mask';
+      style.textContent = 'input, textarea, [contenteditable="true"] { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: transparent !important; } input::placeholder, textarea::placeholder { color: transparent !important; }';
+      (document.head || document.documentElement).appendChild(style);
+    }).catch(() => {});
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  const match = req.url.match(/^\\/live\\/([a-f0-9]{64})(?:\\/(stream))?$/);
+  if (!match) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Demon AI is online!');
+  }
+  const token = match[1];
+  const viewer = liveViewers.get(token);
+  if (!viewer || !viewer.page || viewer.page.isClosed()) {
+    res.writeHead(410, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end('This live browser session has ended. Start a new login to open another viewer.');
+  }
+  if (match[2] !== 'stream') {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline';"
+    });
+    return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demon Live Browser</title><style>body{margin:0;background:#101410;color:#e8f5e9;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.wrap{width:min(1100px,96vw)}h2{color:#4ade80}img{width:100%;height:auto;border:1px solid #285b36;border-radius:12px;background:#050805}p{color:#a7b8aa}</style></head><body><main class="wrap"><h2>🟩 Demon • Live Browser</h2><p>Private read-only view. Form fields are hidden in the stream. Do not share this link.</p><img src="/live/' + token + '/stream" alt="Live browser feed"></main></body></html>');
+  }
+  res.writeHead(200, {
+    'Content-Type': 'multipart/x-mixed-replace; boundary=frame',
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  req.on('close', () => { if (!res.destroyed) res.destroy(); });
+  try {
+    while (!req.destroyed && !res.destroyed) {
+      const current = liveViewers.get(token);
+      if (!current || current.page.isClosed()) break;
+      await maskLiveInputs(current.page);
+      const frame = await current.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false });
+      if (req.destroyed || res.destroyed) break;
+      res.write('--frame\\r\\nContent-Type: image/jpeg\\r\\nContent-Length: ' + frame.length + '\\r\\n\\r\\n');
+      res.write(frame);
+      res.write('\\r\\n');
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  } catch (err) {
+    console.warn('[LIVE VIEWER]', err.message);
+  } finally {
+    if (!res.destroyed) res.end();
+  }
+});
+server.listen(process.env.PORT || 3000, '0.0.0.0');
+
+async function sendLiveViewerLink(interaction, page) {
+  const base = process.env.PUBLIC_BASE_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME : '');
+  if (!base) {
+    await interaction.followUp({
+      content: '📺 Live browser feed is ready in the bot, but your host needs a PUBLIC_BASE_URL environment variable (your public HTTPS app URL) before Discord can open it.',
+      flags: 64
+    }).catch(() => {});
+    return null;
+  }
+  const token = registerLiveViewer(page, interaction.user.id);
+  const url = base.replace(/\\/$/, '') + '/live/' + token;
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setLabel('Watch live browser').setStyle(ButtonStyle.Link).setURL(url)
+  );
+  await interaction.followUp({
+    content: '📺 **Your private Demon live browser is ready.** This read-only link expires after five minutes and only works while this browser session is running. Do not share it.',
+    components: [row],
+    flags: 64
+  }).catch(() => stopLiveViewer(token));
+  return token;
+}
 const fs = require('fs');
 const {
   Client, GatewayIntentBits, AttachmentBuilder, REST, Routes, SlashCommandBuilder,
@@ -149,6 +244,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft, platform: 'reader' });
     let browser = null;
     let page = null;
+    let liveToken = null;
     let finished = false;
     let statusMsg = null;
     let diagnosticMsg = null;
@@ -254,6 +350,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         new Promise((_, rej) => setTimeout(() => rej(new Error("Opening browser tab timed out after 8s")), 8000))
       ]);
       if (finished) return;
+      liveToken = await sendLiveViewerLink(interaction, page);
 
       await loginToReader(page, school, username, password, isMicrosoft, async (msg) => {
         console.log("[READER]", msg);
@@ -318,6 +415,7 @@ page = null;
 return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
 } finally {
 clearTimeout(hardTimer);
+if (liveToken) stopLiveViewer(liveToken);
 if (page) page.close().catch(() => {});
 if (browser) browser.disconnect();
 }
@@ -326,6 +424,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
 
   let browser;
   let page;
+  let liveToken = null;
   let statusTicker;
   let seconds = 0;
   const updateLoginCard = async (percent, status) => {
@@ -352,6 +451,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     clearInterval(statusTicker);
     await updateLoginCard(35, "Browser connected. Opening Sparx...");
     page = await browser.newPage();
+    liveToken = await sendLiveViewerLink(interaction, page);
     await updateLoginCard(48, "Signing in using " + (isMicrosoft ? "Microsoft" : "normal") + " login...");
     await loginToSparx(page, school, username, password, isMicrosoft);
 
@@ -410,6 +510,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     await interaction.editReply({ content: 'Stopped early: ' + err.message, files });
   } finally {
     clearInterval(statusTicker);
+    if (liveToken) stopLiveViewer(liveToken);
     if (page) await page.close().catch(() => {});
     // keep sharedBrowser warm
   }
