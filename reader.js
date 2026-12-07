@@ -158,6 +158,42 @@ async function clickText(page, targetLower, exact = false) {
   return false;
 }
 
+async function scanVisibleControls(page) {
+  const frames = [page.mainFrame(), ...page.frames().filter(f => f !== page.mainFrame())];
+  const controls = [];
+  for (const frame of frames) {
+    const items = await frame.evaluate(() => Array.from(document.querySelectorAll("button,a,input[type=submit],[role=button],[role=link],[role=option]"))
+      .filter(el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el); return r.width>6&&r.height>6&&s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity||1)>0&&!el.disabled; })
+      .map(el => ({text:(el.innerText||el.textContent||el.getAttribute("aria-label")||el.getAttribute("title")||el.value||"").trim().replace(/\\s+/g," ").slice(0,100),tag:el.tagName.toLowerCase()}))
+      .filter(x=>x.text).slice(0,80)).catch(()=>[]);
+    controls.push(...items);
+  }
+  return controls;
+}
+async function clickScannedControl(page, phrases, exact = false, timeoutMs = 5000) {
+  const terms=phrases.map(x=>x.toLowerCase()), deadline=Date.now()+timeoutMs;
+  while(Date.now()<deadline) {
+    for(const frame of [page.mainFrame(),...page.frames().filter(f=>f!==page.mainFrame())]) {
+      const handle=await frame.evaluateHandle((wanted,isExact)=>{
+        const visible=el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>6&&r.height>6&&s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity||1)>0&&!el.disabled;};
+        const els=Array.from(document.querySelectorAll("button,a,input[type=submit],[role=button],[role=link],[role=option]")).filter(visible);
+        let best=null,score=-1;
+        for(const el of els){const label=(el.innerText||el.textContent||el.getAttribute("aria-label")||el.getAttribute("title")||el.value||"").trim().toLowerCase();const i=wanted.findIndex(t=>isExact?label===t:label.includes(t));if(i<0)continue;const n=100-i*15-Math.min(label.length,100)/10;if(n>score){best=el;score=n;}}
+        if(best)best.scrollIntoView({block:"center",inline:"center",behavior:"instant"});
+        return best;
+      },terms,exact).catch(()=>null);
+      const el=handle?.asElement?.();
+      if(el){await el.click({timeout:1500}).catch(async()=>{const b=await el.boundingBox().catch(()=>null);if(b)await page.mouse.click(b.x+b.width/2,b.y+b.height/2).catch(()=>{});});return true;}
+    }
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  return false;
+}
+async function waitForInteractivePage(page, timeoutMs=10000) {
+  const end=Date.now()+timeoutMs;
+  while(Date.now()<end){const controls=await scanVisibleControls(page);const text=await page.evaluate(()=>document.body?.innerText||"").catch(()=>"");if(controls.length||/username|password|select your school|find your school|log in|sign in/i.test(text))return true;await new Promise(r=>setTimeout(r,350));}
+  return false;
+}
 async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -214,10 +250,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   }
 
   const dismiss = async () => {
-    const labels = ["accept all", "accept all cookies", "accept cookies", "allow all", "allow all cookies"];
-    for (const label of labels) {
-      if (await clickText(page, label, true)) return true;
-    }
+    const labels = ["accept all", "accept all cookies", "accept cookies", "allow all", "allow all cookies", "agree", "i agree"];
+    for (const label of labels) if (await clickScannedControl(page, [label], true, 700)) return true;
     return false;
   };
 
@@ -239,23 +273,21 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   // Click "Log in" if Sparx landed on a marketing/welcome screen
   if (!page.url().includes("auth.") && !(await isLoggedIn())) {
-    await onStatus("🖱️ Pressing Log in button...");
+    await onStatus("🖱️ Scanning page for a sign-in control...");
+    await waitForInteractivePage(page, 5000);
     const authLink = await page.evaluate(() => {
       for (const a of document.querySelectorAll("a[href]")) {
-        const h = (a.href || "").toLowerCase();
-        const t = (a.innerText || "").trim().toLowerCase();
-        if (h.includes("auth.sparx") || h.includes("/login") || t === "log in" || t === "student login" || t === "sign in") {
-          return a.href;
-        }
+        const h=(a.href||"").toLowerCase(), t=(a.innerText||"").trim().toLowerCase();
+        if(h.includes("auth.sparx")||h.includes("/login")||t==="log in"||t==="student login"||t==="sign in")return a.href;
       }
       return null;
-    }).catch(() => null);
-    if (authLink) {
-      await page.goto(authLink, { waitUntil: "domcontentloaded", timeout: 12000 }).catch(() => {});
-    } else {
-      await clickText(page, "log in", false) || await clickText(page, "student login", false) || await clickText(page, "sign in", false);
-      await new Promise(r => setTimeout(r, 1200));
+    }).catch(()=>null);
+    if(authLink) await page.goto(authLink,{waitUntil:"domcontentloaded",timeout:15000}).catch(()=>{});
+    else {
+      const pressed=await clickScannedControl(page,["log in","student login","sign in","continue"],false,7000);
+      if(!pressed){const seen=await scanVisibleControls(page);throw new Error("No sign-in control found. Visible controls: "+seen.map(x=>x.text).slice(0,8).join(" | "));}
     }
+    await waitForInteractivePage(page,8000);
   }
 
   // Step 1: School selection (selectschool.sparx-learning.com)
@@ -360,7 +392,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       await onStatus("🔒 Typing password...");
       await fastType(passInp, password);
       await onStatus("🚀 Submitting login...");
-      const submitted = await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await clickText(page, "submit", true);
+      const submitted = await clickScannedControl(page, ["log in","sign in","submit"], true, 2500) ||
+        await clickScannedControl(page, ["log in","sign in","submit"], false, 2500);
       if (!submitted) {
         const btn = await page.$("button[type='submit'], input[type='submit']").catch(() => null);
         if (btn) await btn.click().catch(() => {});
