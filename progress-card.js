@@ -11,7 +11,7 @@ const {
 function buildProgressCard({ title, platform, method, percent, status, cancelId = 'cancel_task_btn' }) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const filledBlocks = Math.round(clamped / 10);
-  const bar = '🟪'.repeat(filledBlocks) + '⬛'.repeat(10 - filledBlocks);
+  const bar = '🟩'.repeat(filledBlocks) + '⬛'.repeat(10 - filledBlocks);
 
   const container = new ContainerBuilder()
     .addTextDisplayComponents(
