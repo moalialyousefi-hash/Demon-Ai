@@ -237,7 +237,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   await onStatus("🌐 Opening Sparx Reader...");
   await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 12000 }).catch(e => { throw new Error("Could not load Sparx Reader (" + e.message + ")"); });
-  await onStatus("🔍 Loaded page: " + page.url());
+  await onStatus("🔍 Loaded page: " + page.url().split("?")[0]);
 
   const isCloudflareChallenge = await page.evaluate(() => {
     const t = (document.title || "") + " " + (document.body?.innerText || "");
