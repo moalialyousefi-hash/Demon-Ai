@@ -143,6 +143,7 @@ function buildSparxDashboard(session) {
 
 async function performSparxLogin(interaction, { school, username, password, isMicrosoft, platform = 'maths' }) {
   if (platform === 'reader') {
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
     upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft, platform: 'reader' });
     let browser = null;
     let page = null;
