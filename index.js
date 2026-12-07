@@ -151,20 +151,20 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let page = null;
     let finished = false;
     let statusMsg = null;
+    let diagnosticMsg = null;
     const sendPlain = async (text, files = []) => {
       console.log("[READER STATUS]", text);
       try {
-        if (!statusMsg) {
-          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
+        if (!diagnosticMsg) {
+          diagnosticMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
         } else {
-          await interaction.webhook.editMessage(statusMsg.id, { content: text, files });
+          await interaction.webhook.editMessage(diagnosticMsg.id, { content: text, files });
         }
       } catch (_) {}
     };
-    let readerProgress = 8;
     const sendLoginCard = async (percent, status) => {
       const payload = buildProgressCard({
-        title: "Axion is signing in",
+        title: "Demon is signing in",
         platform: "Sparx Reader",
         method: isMicrosoft ? "Microsoft" : "Normal",
         percent,
@@ -239,8 +239,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page = null;
       }
       if (browser) browser.disconnect();
-      await notifyError("❌ Sparx Reader login timed out after 45s (" + where + ") — auto logged out.", files);
-    }, 45000);
+      await notifyError("❌ Sparx Reader login timed out after 90s (" + where + ").", files);
+    }, 90000);
 
     try {
       await sendLoginCard(8, "Connecting to browser...");
