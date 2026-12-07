@@ -161,15 +161,47 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     };
 
     const notifyError = async (text, files = []) => {
-      console.error("[NOTIFY ERROR]", text, "files:", files.length);
-      if (interaction.channelId) {
+      const normalizedFiles = (files || []).map((f, i) =>
+        f && Buffer.isBuffer(f.attachment)
+          ? { attachment: f.attachment, name: f.name || `error-${i}.jpg` }
+          : f
+      );
+
+      // 1. Try ephemeral follow-up first if interaction token is still valid
+      if (interaction && (interaction.deferred || interaction.replied)) {
+        const sent = await interaction.followUp({
+          content: text,
+          files: normalizedFiles,
+          flags: MessageFlags.Ephemeral,
+        }).catch((e) => {
+          console.warn("[NOTIFY ERROR] followUp failed:", e.message);
+          return null;
+        });
+        if (sent) return;
+      }
+
+      // 2. Fallback to channel post by fetching channelId directly
+      if (interaction?.channelId) {
         const ch = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
-        if (ch) {
-          const msg = await ch.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => null);
-          if (msg) return;
+        if (ch && ch.isTextBased()) {
+          const chSent = await ch.send({
+            content: `<@${interaction.user.id}> ${text}`,
+            files: normalizedFiles,
+          }).catch((e) => {
+            console.warn("[NOTIFY ERROR] channel.send failed:", e.message);
+            return null;
+          });
+          if (chSent) return;
         }
       }
-      await interaction.user.send({ content: text, files }).catch(() => {});
+
+      // 3. Final fallback to Direct Message
+      if (interaction?.user) {
+        await interaction.user.send({
+          content: text,
+          files: normalizedFiles,
+        }).catch((e) => console.error("[NOTIFY ERROR] DM fallback failed:", e.message));
+      }
     };
 
     const hardTimer = setTimeout(async () => {
