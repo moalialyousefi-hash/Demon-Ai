@@ -366,7 +366,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         else if (lower.includes("typing password")) progress = 72;
         else if (lower.includes("submitting login")) progress = 80;
         else if (lower.includes("verifying login")) progress = 86;
-        await sendLoginCard(progress, msg.replace(/https?:\\/\\/[^\\s?]+\\?[^\\s]*/g, "[page URL hidden]"));
+        await sendLoginCard(progress, String(msg).split("?")[0]);
       });
       if (finished) return;
 
