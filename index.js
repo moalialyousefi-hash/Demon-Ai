@@ -161,6 +161,26 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         }
       } catch (_) {}
     };
+    let readerProgress = 8;
+    const sendLoginCard = async (percent, status) => {
+      const payload = buildProgressCard({
+        title: "Axion is signing in",
+        platform: "Sparx Reader",
+        method: isMicrosoft ? "Microsoft" : "Normal",
+        percent,
+        status,
+        cancelId: "cancel_task_btn"
+      });
+      try {
+        if (!statusMsg) {
+          statusMsg = await interaction.followUp({ ...payload, flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+        } else {
+          await interaction.webhook.editMessage(statusMsg.id, payload);
+        }
+      } catch (e) {
+        console.warn("[READER LOGIN CARD]", e.message);
+      }
+    };
 
     const notifyError = async (text, files = []) => {
       const normalizedFiles = (files || []).map((f, i) =>
@@ -223,7 +243,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     }, 45000);
 
     try {
-      await sendPlain("⚙️ Starting browser...");
+      await sendLoginCard(8, "Connecting to browser...");
       browser = await Promise.race([
         getFastBrowser(),
         new Promise((_, rej) => setTimeout(() => rej(new Error("Browser connection timed out after 12s")), 12000))
@@ -241,7 +261,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       });
       if (finished) return;
 
-      await sendPlain("📚 Scanning your Sparx Reader bookshelf...");
+      await sendLoginCard(90, "Signed in. Scanning your bookshelf...");
       let scraped = { name: "Student", coverImg: null, books: [] };
       for (let attempt = 0; attempt < 6; attempt++) {
         if (finished) return;
@@ -281,7 +301,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
       saveState();
-      await sendPlain("✅ Connected to Sparx Reader!");
+      await sendLoginCard(100, "Signed in successfully!");
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     } catch (err) {
 if (finished) return;
@@ -308,20 +328,35 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
   let page;
   let statusTicker;
   let seconds = 0;
+  const updateLoginCard = async (percent, status) => {
+    const payload = buildProgressCard({
+      title: "Axion is signing in",
+      platform: platform === "science" ? "Sparx Science" : "Sparx Maths",
+      method: isMicrosoft ? "Microsoft" : "Normal",
+      percent,
+      status,
+      cancelId: "cancel_task_btn"
+    });
+    await interaction.editReply(payload).catch(() => {});
+  };
 
   try {
-    await interaction.editReply('Step 1/3: Connecting to browser (0s)...');
+    await updateLoginCard(8, "Connecting to browser...");
     statusTicker = setInterval(() => {
       seconds += 5;
-      interaction.editReply('Logging into Sparx (' + seconds + 's elapsed)...').catch(() => {});
+      const percent = Math.min(28, 8 + Math.floor(seconds / 5) * 2);
+      updateLoginCard(percent, "Waiting for browser connection (" + seconds + "s)...");
     }, 5000);
 
     browser = await getFastBrowser();
+    clearInterval(statusTicker);
+    await updateLoginCard(35, "Browser connected. Opening Sparx...");
     page = await browser.newPage();
+    await updateLoginCard(48, "Signing in using " + (isMicrosoft ? "Microsoft" : "normal") + " login...");
     await loginToSparx(page, school, username, password, isMicrosoft);
 
     clearInterval(statusTicker);
-    await interaction.editReply('Step 3/3: Reading your homework list...');
+    await updateLoginCard(88, "Signed in. Reading your homework list...");
 
     let scraped = { name: 'Student', homeworks: [] };
     for (let attempt = 0; attempt < 15; attempt++) {
@@ -366,7 +401,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     };
     userSessions.set(interaction.user.id, session);
     saveState();
-    await interaction.editReply('✅ Connected!').catch(() => {});
+    await updateLoginCard(100, 'Signed in successfully!');
     await interaction.followUp({ ...buildSparxDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   } catch (err) {
     clearInterval(statusTicker);
