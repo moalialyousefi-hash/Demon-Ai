@@ -1,3 +1,5 @@
+const { buildProgressCard } = require("./progress-card");
+const activeTasks = new Map();
 const http = require('http');
 http.createServer((req, res) => res.end('Demon AI is online!')).listen(process.env.PORT || 3000, '0.0.0.0');
 
@@ -666,4 +668,46 @@ const password = interaction.fields.getTextInputValue('password_input');
 console.error('[INTERACTION ERROR]', err);
 }
 });
+
+async function runTaskWithProgress(interaction, { title, platform, method, steps }) {
+  const taskId = interaction.user.id;
+  const state = { cancelled: false };
+  activeTasks.set(taskId, state);
+
+  const sendCard = async (percent, status) => {
+    const payload = buildProgressCard({
+      title,
+      platform,
+      method,
+      percent,
+      status,
+      cancelId: "cancel_task_btn",
+    });
+    if (!interaction.deferred && !interaction.replied) {
+      await interaction.reply({ ...payload, flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral }).catch(() => {});
+    } else {
+      await interaction.editReply(payload).catch(() => {});
+    }
+  };
+
+  try {
+    for (const step of steps) {
+      if (state.cancelled) {
+        await sendCard(step.percent || 0, "Cancelled by user.");
+        return { cancelled: true };
+      }
+      await sendCard(step.percent, step.label);
+      if (typeof step.run === "function") {
+        await step.run(state);
+      }
+    }
+    if (!state.cancelled) {
+      await sendCard(100, "Completed!");
+    }
+    return { cancelled: state.cancelled };
+  } finally {
+    activeTasks.delete(taskId);
+  }
+}
+
 client.login(process.env.DISCORD_TOKEN);
