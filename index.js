@@ -148,9 +148,16 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let browser = null;
     let page = null;
     let finished = false;
+    let statusMsg = null;
     const sendPlain = async (text, files = []) => {
       console.log("[READER STATUS]", text);
-      await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
+      try {
+        if (!statusMsg) {
+          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
+        } else {
+          await interaction.webhook.editMessage(statusMsg.id, { content: text, files });
+        }
+      } catch (_) {}
     };
 
     const notifyError = async (text, files = []) => {
@@ -172,7 +179,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       const where = page ? page.url().split("?")[0] : "connecting to browser";
       if (page) {
         const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
-        if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
+        if (buf) files.push({ attachment: buf, name: "login-error.png" });
         page.close().catch(() => {});
         page = null;
       }
@@ -249,7 +256,7 @@ userSessions.delete(interaction.user.id);
 const files = [];
 if (page) {
 const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
-if (buf) files.push(new AttachmentBuilder(buf, { name: "login-error.png" }));
+if (buf) files.push({ attachment: buf, name: "login-error.png" });
 page.close().catch(() => {});
 page = null;
 }
