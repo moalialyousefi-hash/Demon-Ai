@@ -22,6 +22,10 @@ let lastCursorX = 640;
 let lastCursorY = 360;
 
 async function hardenPage(page) {
+  // Keep ordinary site functionality enabled in the hosted browser.
+  // JavaScript and cookies are enabled by Chromium by default; set JS explicitly.
+  await page.setJavaScriptEnabled(true).catch(() => {});
+  await page.setCookieEnabled?.(true).catch(() => {});
   await page.evaluateOnNewDocument(() => {
     Object.defineProperty(navigator, "webdriver", { get: () => false });
     Object.defineProperty(navigator, "languages", { get: () => ["en-GB", "en"] });
@@ -29,16 +33,7 @@ async function hardenPage(page) {
   }).catch(() => {});
   await page.setExtraHTTPHeaders({ "Accept-Language": "en-GB,en;q=0.9" }).catch(() => {});
   page.on("dialog", d => d.accept().catch(() => {}));
-  await page.setRequestInterception(true).catch(() => {});
-  page.on("request", req => {
-    const url = req.url();
-    const type = req.resourceType();
-    if (type === "media" || /google-analytics|doubleclick|sentry|hotjar|segment/i.test(url)) {
-      req.abort().catch(() => {});
-    } else {
-      req.continue().catch(() => {});
-    }
-  });
+  // Do not install an in-app tracker/media blocker or intercept normal page requests.
 }
 
 async function smoothMoveCursor(page, targetX, targetY) {
