@@ -58,12 +58,12 @@ const server = http.createServer(async (req, res) => {
     'X-Accel-Buffering': 'no'
   });
   try {
-    while (!req.destroyed && !res.destroyed) {
+    while (!res.destroyed) {
       const current = liveViewers.get(token);
       if (!current || current.page.isClosed()) break;
       await maskLiveInputs(current.page);
       const frame = await current.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false });
-      if (req.destroyed || res.destroyed) break;
+      if (res.destroyed) break;
       res.write('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' + frame.length + '\r\n\r\n');
       res.write(frame);
       res.write('\r\n');
