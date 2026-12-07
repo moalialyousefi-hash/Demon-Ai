@@ -106,6 +106,7 @@ const {
 } = require('discord.js');
 const { loginToSparx, runHomeworkInDM, getFastBrowser } = require('./solver');
 const { buildReaderDashboard, loginToReader, runReaderInDM } = require('./reader');
+const { scrapePublicPage } = require('./scraper');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const savedAccounts = new Map();
@@ -561,12 +562,27 @@ client.once('clientReady', async () => {
   console.log('[BOT ONLINE] Logged in as ' + client.user.tag);
   const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
   const cmd = new SlashCommandBuilder().setName('setup').setDescription('Post the Demon AI dashboard');
-  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: [cmd.toJSON()] });
+  const scrapeCmd = new SlashCommandBuilder().setName('scrape').setDescription('Extract text from a public webpage').addStringOption(option => option.setName('url').setDescription('Public HTTP or HTTPS webpage URL').setRequired(true));
+  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: [cmd.toJSON(), scrapeCmd.toJSON()] });
   console.log('Dashboard /setup command registered!');
 });
 
 client.on('interactionCreate', async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'scrape') {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        const result = await scrapePublicPage(interaction.options.getString('url', true));
+        const content = result.text || 'No readable page text was found.';
+        const safeTitle = result.title.replace(/[*_~`]/g, '');
+        const output = '**' + safeTitle + '**\\n' + '<' + result.url + '>\\n\\n' + content;
+        await interaction.editReply({ content: output.slice(0, 1950) });
+      } catch (error) {
+        await interaction.editReply({ content: '❌ ' + String(error.message || error).slice(0, 1500) });
+      }
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'setup') {
       const avatarUrl = client.user.displayAvatarURL();
       const setupContainer = new ContainerBuilder()
