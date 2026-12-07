@@ -400,7 +400,11 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     page.evaluate(() => (document.body?.innerText || "").slice(0, 140).replace(/\s+/g, " ")),
     new Promise(r => setTimeout(() => r("page still loading"), 2000))
   ]).catch(() => "");
-  throw new Error("Login stuck at " + url + " (" + bodySnippet + ")");
+  const controls = await Promise.race([
+    page.evaluate(() => Array.from(document.querySelectorAll("input, button, a")).slice(0, 12).map(el => (el.tagName + ":" + (el.placeholder || el.innerText || el.name || el.type || "").trim().slice(0, 25))).join(", ")),
+    new Promise(r => setTimeout(() => r(""), 1500))
+  ]).catch(() => "");
+  throw new Error("Login stuck at " + url + " | Controls: [" + controls + "] | Text: (" + bodySnippet + ")");
 }
 
 async function runReaderInDM(user, session, getFastBrowser) {

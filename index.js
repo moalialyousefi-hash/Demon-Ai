@@ -202,7 +202,10 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       ]);
       if (finished) return;
 
-      await loginToReader(page, school, username, password, isMicrosoft, (msg) => sendPlain(msg));
+      await loginToReader(page, school, username, password, isMicrosoft, async (msg) => {
+        const snap = page ? await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 2000))]).catch(() => null) : null;
+        await sendPlain(msg, snap ? [new AttachmentBuilder(snap, { name: "step.png" })] : []);
+      });
       if (finished) return;
 
       await sendPlain("📚 Scanning your Sparx Reader bookshelf...");
