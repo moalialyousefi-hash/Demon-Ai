@@ -575,7 +575,7 @@ client.on('interactionCreate', async (interaction) => {
         const result = await scrapePublicPage(interaction.options.getString('url', true));
         const content = result.text || 'No readable page text was found.';
         const safeTitle = result.title.replace(/[*_~`]/g, '');
-        const output = '**' + safeTitle + '**\\n' + '<' + result.url + '>\\n\\n' + content;
+        const output = '**' + safeTitle + '**\n' + '<' + result.url + '>\n\n' + content;
         await interaction.editReply({ content: output.slice(0, 1950) });
       } catch (error) {
         await interaction.editReply({ content: '❌ ' + String(error.message || error).slice(0, 1500) });
