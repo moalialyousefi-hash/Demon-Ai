@@ -148,25 +148,17 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let browser = null;
     let page = null;
     let finished = false;
-    let statusMsg = null;
-
     const sendPlain = async (text, files = []) => {
-      try {
-        if (!statusMsg) {
-          statusMsg = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral });
-        } else {
-          await interaction.webhook.editMessage(statusMsg.id, { content: text, files });
-        }
-      } catch (_) {
+      await interaction.editReply({ content: text, files, components: [] }).catch(async () => {
         await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
-      }
+      });
     };
 
-    const notifyError = async (text, files) => {
-      const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
-      if (!sent) {
-        const dmSent = await interaction.user.send({ content: text, files }).catch(() => null);
-        if (!dmSent && interaction.channelId) {
+    const notifyError = async (text, files = []) => {
+      const edited = await interaction.editReply({ content: text, files, components: [] }).catch(() => null);
+      if (!edited) {
+        const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
+        if (!sent && interaction.channelId) {
           const ch = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
           if (ch) await ch.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => {});
         }
