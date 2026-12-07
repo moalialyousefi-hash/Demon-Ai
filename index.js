@@ -14,7 +14,7 @@ function stopLiveViewer(token) {
 function registerLiveViewer(page, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const viewer = { page, userId, expiryTimer: null };
-  viewer.expiryTimer = setTimeout(() => stopLiveViewer(token), 5 * 60 * 1000);
+  viewer.expiryTimer = setTimeout(() => stopLiveViewer(token), 10 * 60 * 1000);
   liveViewers.set(token, viewer);
   return token;
 }
@@ -244,6 +244,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let browser = null;
     let page = null;
     let liveToken = null;
+    let keepLiveOpen = false;
     let finished = false;
     let statusMsg = null;
     let diagnosticMsg = null;
@@ -411,6 +412,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       userSessions.set(interaction.user.id, session);
       saveState();
       await sendLoginCard(100, "Signed in successfully!");
+      keepLiveOpen = !!(liveToken && page);
       return await interaction.followUp({ ...buildReaderDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     } catch (err) {
 if (finished) return;
@@ -427,9 +429,19 @@ page = null;
 return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
 } finally {
 clearTimeout(hardTimer);
-if (liveToken) stopLiveViewer(liveToken);
-if (page) page.close().catch(() => {});
-if (browser) browser.disconnect();
+if (keepLiveOpen && liveToken && page) {
+  const livePage = page;
+  const liveBrowser = browser;
+  setTimeout(() => {
+    stopLiveViewer(liveToken);
+    if (livePage && !livePage.isClosed()) livePage.close().catch(() => {});
+    if (liveBrowser) liveBrowser.disconnect();
+  }, 5 * 60 * 1000).unref?.();
+} else {
+  if (liveToken) stopLiveViewer(liveToken);
+  if (page) page.close().catch(() => {});
+  if (browser) browser.disconnect();
+}
 }
 }
 upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });
@@ -437,6 +449,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
   let browser;
   let page;
   let liveToken = null;
+  let keepLiveOpen = false;
   let statusTicker;
   let seconds = 0;
   const updateLoginCard = async (percent, status) => {
@@ -520,6 +533,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     userSessions.set(interaction.user.id, session);
     saveState();
     await updateLoginCard(100, 'Signed in successfully!');
+    keepLiveOpen = !!(liveToken && page);
     await interaction.followUp({ ...buildSparxDashboard(session), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   } catch (err) {
     clearInterval(statusTicker);
@@ -528,8 +542,16 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     await interaction.editReply({ content: 'Stopped early: ' + err.message, files });
   } finally {
     clearInterval(statusTicker);
-    if (liveToken) stopLiveViewer(liveToken);
-    if (page) await page.close().catch(() => {});
+    if (keepLiveOpen && liveToken && page) {
+      const livePage = page;
+      setTimeout(() => {
+        stopLiveViewer(liveToken);
+        if (livePage && !livePage.isClosed()) livePage.close().catch(() => {});
+      }, 5 * 60 * 1000).unref?.();
+    } else {
+      if (liveToken) stopLiveViewer(liveToken);
+      if (page) await page.close().catch(() => {});
+    }
     // keep sharedBrowser warm
   }
 }
