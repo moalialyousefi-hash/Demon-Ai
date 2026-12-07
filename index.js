@@ -32,7 +32,7 @@ async function maskLiveInputs(page) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const match = req.url.match(/^\\/live\\/([a-f0-9]{64})(?:\\/(stream))?$/);
+  const match = req.url.match(/^\/live\/([a-f0-9]{64})(?:\/(stream))?$/);
   if (!match) {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Demon AI is online!');
@@ -57,7 +57,6 @@ const server = http.createServer(async (req, res) => {
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no'
   });
-  req.on('close', () => { if (!res.destroyed) res.destroy(); });
   try {
     while (!req.destroyed && !res.destroyed) {
       const current = liveViewers.get(token);
@@ -65,9 +64,9 @@ const server = http.createServer(async (req, res) => {
       await maskLiveInputs(current.page);
       const frame = await current.page.screenshot({ type: 'jpeg', quality: 55, fullPage: false });
       if (req.destroyed || res.destroyed) break;
-      res.write('--frame\\r\\nContent-Type: image/jpeg\\r\\nContent-Length: ' + frame.length + '\\r\\n\\r\\n');
+      res.write('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' + frame.length + '\r\n\r\n');
       res.write(frame);
-      res.write('\\r\\n');
+      res.write('\r\n');
       await new Promise(resolve => setTimeout(resolve, 700));
     }
   } catch (err) {
@@ -88,7 +87,7 @@ async function sendLiveViewerLink(interaction, page) {
     return null;
   }
   const token = registerLiveViewer(page, interaction.user.id);
-  const url = base.replace(/\\/$/, '') + '/live/' + token;
+  const url = base.replace(/\/$/, '') + '/live/' + token;
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setLabel('Watch live browser').setStyle(ButtonStyle.Link).setURL(url)
   );
