@@ -149,9 +149,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     let page = null;
     let finished = false;
     const sendPlain = async (text, files = []) => {
-      await interaction.editReply({ content: text, files, components: [] }).catch(async () => {
-        await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
-      });
+      console.log("[READER STATUS]", text);
+      await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => {});
     };
 
     const notifyError = async (text, files = []) => {
@@ -195,8 +194,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       if (finished) return;
 
       await loginToReader(page, school, username, password, isMicrosoft, async (msg) => {
-        const snap = page ? await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 2000))]).catch(() => null) : null;
-        await sendPlain(msg, snap ? [new AttachmentBuilder(snap, { name: "step.png" })] : []);
+        console.log("[READER]", msg);
+        await sendPlain(msg);
       });
       if (finished) return;
 
