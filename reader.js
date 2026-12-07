@@ -203,26 +203,22 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 12000 }).catch(e => { throw new Error("Could not load Sparx Reader (" + e.message + ")"); });
   await onStatus("🔍 Loaded page: " + page.url());
 
-  for (let c = 0; c < 16; c++) {
-    const isCf = await page.evaluate(() => {
-      const t = (document.title || "") + " " + (document.body?.innerText || "");
-      return /just a moment|verifying you are human|cloudflare|checking your browser/i.test(t) || window.location.href.includes("__cf_chl");
-    }).catch(() => false);
-    if (!isCf) break;
-    if (c === 0) await onStatus("🛡️ Passing Cloudflare check...");
-    for (const f of page.frames()) {
-      if (/challenges.cloudflare.com/i.test(f.url())) {
-        const box = await f.$("input[type='checkbox'], .cb-i, label").catch(() => null);
-        if (box) await box.click().catch(() => {});
-      }
-    }
-    await new Promise(r => setTimeout(r, 750));
+  const isCloudflareChallenge = await page.evaluate(() => {
+    const t = (document.title || "") + " " + (document.body?.innerText || "");
+    return /just a moment|verifying you are human|checking your browser/i.test(t) ||
+      window.location.href.includes("__cf_chl") ||
+      Array.from(document.querySelectorAll("iframe")).some(f => /challenges\.cloudflare\.com/i.test(f.src || ""));
+  }).catch(() => false);
+  if (isCloudflareChallenge) {
+    throw new Error("Sparx is showing a Cloudflare security check. Complete it yourself in an authorised browser, then try Demon again. Demon will not click or bypass security checks.");
   }
-  const stillCf = await page.evaluate(() => /just a moment|verifying you are human|checking your browser/i.test((document.title || "") + " " + (document.body?.innerText || ""))).catch(() => false);
-  if (stillCf) throw new Error("Blocked by Cloudflare security check on Sparx Reader");
 
   const dismiss = async () => {
-    await clickText(page, "accept all", true) || await clickText(page, "accept cookies", true);
+    const labels = ["accept all", "accept all cookies", "accept cookies", "allow all", "allow all cookies"];
+    for (const label of labels) {
+      if (await clickText(page, label, true)) return true;
+    }
+    return false;
   };
 
   const isLoggedIn = () => Promise.race([
