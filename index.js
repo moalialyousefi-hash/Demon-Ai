@@ -341,12 +341,12 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await sendLoginCard(8, "Connecting to browser...");
       browser = await Promise.race([
         getFastBrowser(),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("Browser connection timed out after 12s")), 12000))
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Browser connection timed out after 30s")), 30000))
       ]);
       if (finished) return;
       page = await Promise.race([
         browser.newPage(),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("Opening browser tab timed out after 8s")), 8000))
+        new Promise((_, rej) => setTimeout(() => rej(new Error("Opening browser tab timed out after 15s")), 15000))
       ]);
       if (finished) return;
       liveToken = await sendLiveViewerLink(interaction, page);
@@ -354,6 +354,19 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       await loginToReader(page, school, username, password, isMicrosoft, async (msg) => {
         console.log("[READER]", msg);
         await sendPlain(msg);
+        const lower = String(msg).toLowerCase();
+        let progress = 12;
+        if (lower.includes("opening sparx")) progress = 18;
+        else if (lower.includes("loaded page")) progress = 25;
+        else if (lower.includes("pressing log in")) progress = 32;
+        else if (lower.includes("looking for school")) progress = 40;
+        else if (lower.includes("selecting school")) progress = 48;
+        else if (lower.includes("microsoft login")) progress = 55;
+        else if (lower.includes("typing username") || lower.includes("typing microsoft email")) progress = 62;
+        else if (lower.includes("typing password")) progress = 72;
+        else if (lower.includes("submitting login")) progress = 80;
+        else if (lower.includes("verifying login")) progress = 86;
+        await sendLoginCard(progress, msg.replace(/https?:\\/\\/[^\\s?]+\\?[^\\s]*/g, "[page URL hidden]"));
       });
       if (finished) return;
 
@@ -428,7 +441,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
   let seconds = 0;
   const updateLoginCard = async (percent, status) => {
     const payload = buildProgressCard({
-      title: "Axion is signing in",
+      title: "Demon is signing in",
       platform: platform === "science" ? "Sparx Science" : "Sparx Maths",
       method: isMicrosoft ? "Microsoft" : "Normal",
       percent,
@@ -446,10 +459,16 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
       updateLoginCard(percent, "Waiting for browser connection (" + seconds + "s)...");
     }, 5000);
 
-    browser = await getFastBrowser();
+    browser = await Promise.race([
+      getFastBrowser(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Browser connection timed out after 30s")), 30000))
+    ]);
     clearInterval(statusTicker);
     await updateLoginCard(35, "Browser connected. Opening Sparx...");
-    page = await browser.newPage();
+    page = await Promise.race([
+      browser.newPage(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Opening browser tab timed out after 15s")), 15000))
+    ]);
     liveToken = await sendLiveViewerLink(interaction, page);
     await updateLoginCard(48, "Signing in using " + (isMicrosoft ? "Microsoft" : "normal") + " login...");
     await loginToSparx(page, school, username, password, isMicrosoft);
