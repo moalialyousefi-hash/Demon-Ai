@@ -314,52 +314,64 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   await dismiss();
 
   // Step 2: Credentials (Microsoft SSO or Sparx Login)
-  await onStatus(isMicrosoft ? "🔑 Signing in with Microsoft..." : "🔑 Entering username & password...");
-  const realType = async (elHandle, val) => {
-    await elHandle.click({ clickCount: 3 }).catch(() => {});
-    await page.keyboard.press("Backspace").catch(() => {});
-    await elHandle.type(val, { delay: 18 });
+  const fastType = async (elHandle, val) => {
+    await Promise.race([
+      (async () => {
+        await elHandle.focus().catch(() => {});
+        await elHandle.click({ clickCount: 3 }).catch(() => {});
+        await page.keyboard.press("Backspace").catch(() => {});
+        await page.keyboard.type(val, { delay: 10 });
+      })(),
+      new Promise(r => setTimeout(r, 4500))
+    ]);
   };
 
   if (isMicrosoft) {
+    await onStatus("🔑 Opening Microsoft login...");
     await clickText(page, "microsoft", false);
-    const msEmail = await findVisibleInput(page, ["input[type='email']", "input[name='loginfmt']"], 10000);
+    const msEmail = await findVisibleInput(page, ["input[type='email']", "input[name='loginfmt']"], 7000);
     if (msEmail) {
-      await realType(msEmail, username);
-      await page.keyboard.press("Enter");
-      await new Promise(r => setTimeout(r, 1400));
+      await onStatus("✍️ Typing Microsoft email...");
+      await fastType(msEmail, username);
+      await page.keyboard.press("Enter").catch(() => {});
+      await new Promise(r => setTimeout(r, 1200));
     }
-    const msPass = await findVisibleInput(page, ["input[type='password']", "input[name='passwd']"], 10000);
+    const msPass = await findVisibleInput(page, ["input[type='password']", "input[name='passwd']"], 7000);
     if (msPass) {
-      await realType(msPass, password);
-      await page.keyboard.press("Enter");
+      await onStatus("🔒 Typing Microsoft password...");
+      await fastType(msPass, password);
+      await page.keyboard.press("Enter").catch(() => {});
       await new Promise(r => setTimeout(r, 800));
     }
     await page.click("#idSIButton9").catch(() => clickText(page, "yes", true));
   } else {
+    await onStatus("✍️ Typing username...");
     const userInp = await findVisibleInput(page, [
       "input[name='username']",
       "input[id*='user' i]",
       "input[placeholder*='username' i]",
       "input[type='text']",
       "input[type='email']"
-    ], 10000);
-    if (userInp) await realType(userInp, username);
+    ], 6000);
+    if (userInp) await fastType(userInp, username);
 
-    let passInp = await findVisibleInput(page, ["input[type='password']"], 1500);
+    let passInp = await findVisibleInput(page, ["input[type='password']"], 1000);
     if (!passInp) {
-      await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter");
-      passInp = await findVisibleInput(page, ["input[type='password']"], 10000);
+      await clickText(page, "continue", false) || await clickText(page, "next", false) || await page.keyboard.press("Enter").catch(() => {});
+      passInp = await findVisibleInput(page, ["input[type='password']"], 6000);
     }
     if (passInp) {
-      await realType(passInp, password);
-      await new Promise(r => setTimeout(r, 300));
+      await onStatus("🔒 Typing password...");
+      await fastType(passInp, password);
+      await onStatus("🚀 Submitting login...");
       const submitted = await clickText(page, "log in", true) || await clickText(page, "sign in", true) || await clickText(page, "submit", true);
       if (!submitted) {
         const btn = await page.$("button[type='submit'], input[type='submit']").catch(() => null);
         if (btn) await btn.click().catch(() => {});
         else await page.keyboard.press("Enter").catch(() => {});
       }
+    } else {
+      throw new Error("Password box never appeared on " + page.url().split("?")[0]);
     }
   }
 
