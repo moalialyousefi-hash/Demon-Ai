@@ -25,7 +25,6 @@ async function hardenPage(page) {
   // Keep ordinary site functionality enabled in the hosted browser.
   // JavaScript and cookies are enabled by Chromium by default; set JS explicitly.
   await page.setJavaScriptEnabled(true).catch(() => {});
-  await page.setCookieEnabled?.(true).catch(() => {});
   await page.evaluateOnNewDocument(() => {
     Object.defineProperty(navigator, "webdriver", { get: () => false });
     Object.defineProperty(navigator, "languages", { get: () => ["en-GB", "en"] });
