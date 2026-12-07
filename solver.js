@@ -381,7 +381,7 @@ const pageScan = await page.evaluate(() => (document.body ? document.body.innerT
 const err = new Error('Timed out after 35s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
 err.screenshot = await page.screenshot({ fullPage: false }).catch(() => null);
 reject(err);
-}, 35000);
+}, 90000);
 });
 try {
 await Promise.race([
@@ -408,7 +408,7 @@ const pageScan = await page.evaluate(() => (document.body ? document.body.innerT
 const err = new Error('Timed out after 35s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
 err.screenshot = await page.screenshot({ fullPage: false }).catch(() => null);
 reject(err);
-}, 35000);
+}, 90000);
 });
 try {
 await Promise.race([
