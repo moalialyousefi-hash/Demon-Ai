@@ -161,14 +161,15 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     };
 
     const notifyError = async (text, files = []) => {
-      const edited = await interaction.editReply({ content: text, files, components: [] }).catch(() => null);
-      if (!edited) {
-        const sent = await interaction.followUp({ content: text, files, flags: MessageFlags.Ephemeral }).catch(() => null);
-        if (!sent && interaction.channelId) {
-          const ch = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
-          if (ch) await ch.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => {});
+      console.error("[NOTIFY ERROR]", text, "files:", files.length);
+      if (interaction.channelId) {
+        const ch = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
+        if (ch) {
+          const msg = await ch.send({ content: "<@" + interaction.user.id + "> " + text, files }).catch(() => null);
+          if (msg) return;
         }
       }
+      await interaction.user.send({ content: text, files }).catch(() => {});
     };
 
     const hardTimer = setTimeout(async () => {
@@ -178,12 +179,12 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       const files = [];
       const where = page ? page.url().split("?")[0] : "connecting to browser";
       if (page) {
-        const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
-        if (buf) files.push({ attachment: buf, name: "login-error.png" });
+        const buf = await Promise.race([page.screenshot({ type: "jpeg", quality: 80 }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
+        if (buf) files.push({ attachment: buf, name: "login-error.jpg" });
         page.close().catch(() => {});
         page = null;
       }
-      if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
+      if (browser) browser.disconnect();
       await notifyError("❌ Sparx Reader login timed out after 45s (" + where + ") — auto logged out.", files);
     }, 45000);
 
@@ -255,8 +256,8 @@ clearTimeout(hardTimer);
 userSessions.delete(interaction.user.id);
 const files = [];
 if (page) {
-const buf = await Promise.race([page.screenshot({ type: "png" }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
-if (buf) files.push({ attachment: buf, name: "login-error.png" });
+const buf = await Promise.race([page.screenshot({ type: "jpeg", quality: 80 }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
+if (buf) files.push({ attachment: buf, name: "login-error.jpg" });
 page.close().catch(() => {});
 page = null;
 }
@@ -264,7 +265,7 @@ return await notifyError("❌ Sparx Reader login failed: " + err.message, files)
 } finally {
 clearTimeout(hardTimer);
 if (page) page.close().catch(() => {});
-if (browser && process.env.BROWSERLESS_URL) browser.close().catch(() => {});
+if (browser) browser.disconnect();
 }
 }
 upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosoft });

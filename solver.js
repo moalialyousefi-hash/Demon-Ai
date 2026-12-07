@@ -12,12 +12,10 @@ const cookieJar = new Map();
 let sharedBrowser = null;
 async function getFastBrowser() {
   const raw = (process.env.BROWSERLESS_URL || "").trim();
-  if (!raw) {
-    throw new Error("BROWSERLESS_URL is not set in Railway Variables");
-  }
+  if (!raw) throw new Error("BROWSERLESS_URL is missing in Railway Variables");
   const ws = raw.startsWith("ws") ? raw : "wss://production-lon.browserless.io?token=" + raw;
   console.log("[STEP] Connecting to Browserless...");
-  return await puppeteer.connect({ browserWSEndpoint: ws, protocolTimeout: 20000 });
+  return await puppeteer.connect({ browserWSEndpoint: ws });
 }
 
 let lastCursorX = 640;
