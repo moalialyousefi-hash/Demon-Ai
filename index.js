@@ -273,11 +273,16 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     };
 
     const notifyError = async (text, files = []) => {
-      const normalizedFiles = (files || []).map((f, i) =>
-        f && Buffer.isBuffer(f.attachment)
-          ? { attachment: f.attachment, name: f.name || `error-${i}.jpg` }
-          : f
-      );
+      const normalizedFiles = (files || []).map((file, i) => {
+        if (file instanceof AttachmentBuilder) return file;
+        if (Buffer.isBuffer(file)) {
+          return new AttachmentBuilder(file, { name: `error-${i}.jpg` });
+        }
+        if (file && Buffer.isBuffer(file.attachment)) {
+          return new AttachmentBuilder(file.attachment, { name: file.name || `error-${i}.jpg` });
+        }
+        return file;
+      }).filter(Boolean);
 
       // 1. Try ephemeral follow-up first if interaction token is still valid
       if (interaction && (interaction.deferred || interaction.replied)) {
