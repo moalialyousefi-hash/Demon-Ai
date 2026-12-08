@@ -581,10 +581,14 @@ client.on('interactionCreate', async (interaction) => {
           interaction.options.getString('url', true),
           interaction.options.getString('goal') || 'Summarise this public webpage and identify its main interface elements.'
         );
-        const summary = String(result.analysis?.summary || 'No summary returned.').slice(0, 1200);
-        const nextStep = String(result.analysis?.nextStep || 'Review the webpage manually.').slice(0, 500);
+        const summary = String(result.analysis?.summary || 'No summary returned.').slice(0, 1000);
+        const nextStep = String(result.analysis?.nextStep || 'Review the webpage manually.').slice(0, 400);
+        const blocked = result.cloudflare?.blocked || result.analysis?.cloudflareBlocked === true;
+        const status = result.httpStatus ? 'HTTP ' + result.httpStatus : 'HTTP status unavailable';
         await interaction.editReply({
           content: '**Groq Browser AI**\\n' + '**Page:** ' + String(result.title || result.url).slice(0, 180) +
+            '\\n**Connection:** Browserless • ' + status +
+            (blocked ? '\\n⚠️ **Cloudflare protection detected.** The page screenshot was sent to Groq for analysis; complete any verification manually.' : '') +
             '\\n**Summary:** ' + summary + '\\n**Suggested next step:** ' + nextStep
         });
       } catch (error) {
