@@ -10,6 +10,7 @@
     "discord.js": "^14.28.1",
     "dotenv": "^18.0.10",
     "puppeteer": "^25.19.0",
-    "@napi-rs/canvas": "^1.2.0"
+    "@napi-rs/canvas": "^1.2.0",
+    "openai": "^7.62.0"
   }
 }
