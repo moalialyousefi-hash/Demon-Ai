@@ -14,7 +14,7 @@ function stopLiveViewer(token) {
 function registerLiveViewer(page, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const viewer = { page, userId, expiryTimer: null };
-  viewer.expiryTimer = setTimeout(() => stopLiveViewer(token), 10 * 60 * 1000);
+  viewer.expiryTimer = setTimeout(() => stopLiveViewer(token), 5 * 60 * 1000);
   liveViewers.set(token, viewer);
   return token;
 }
@@ -78,7 +78,8 @@ const server = http.createServer(async (req, res) => {
 server.listen(process.env.PORT || 3000, '0.0.0.0');
 
 async function sendLiveViewerLink(interaction, page) {
-  const base = process.env.PUBLIC_BASE_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? 'https://' + process.env.RENDER_EXTERNAL_HOSTNAME : '');
+  const host = process.env.PUBLIC_BASE_URL || process.env.RAILWAY_PUBLIC_DOMAIN || process.env.RENDER_EXTERNAL_HOSTNAME || '';
+  const base = host ? (host.startsWith('http://') || host.startsWith('https://') ? host : 'https://' + host) : '';
   if (!base) {
     await interaction.followUp({
       content: '📺 Live browser feed is ready in the bot, but your host needs a PUBLIC_BASE_URL environment variable (your public HTTPS app URL) before Discord can open it.',
