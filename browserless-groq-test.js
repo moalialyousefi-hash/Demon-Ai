@@ -18,7 +18,28 @@ async function getBrowser() {
   return puppeteer.connect({ browserWSEndpoint: endpoint, protocolTimeout: 60000 });
 }
 
-async function analyzeScreen(goal, base64Jpeg) {
+function detectCloudflareBlock(title, bodyText, html) {
+  const sample = [title, bodyText, html].join('\n').toLowerCase();
+  const indicators = [
+    'just a moment',
+    'checking your browser',
+    'verify you are human',
+    'performing security verification',
+    'attention required',
+    'cf-chl-',
+    'challenge-platform',
+    'cloudflare ray id',
+    'enable javascript and cookies to continue'
+  ];
+  const matches = indicators.filter((item) => sample.includes(item));
+  return {
+    blocked: matches.length > 0,
+    provider: matches.length > 0 ? 'Cloudflare (likely)' : null,
+    indicators: matches
+  };
+}
+
+async function analyzeScreen(goal, base64Jpeg, cloudflare = { blocked: false, indicators: [] }) {
   const apiKey = requiredEnv('GROQ_API_KEY');
   if (typeof base64Jpeg !== 'string' || !base64Jpeg.length) {
     throw new Error('A JPEG screenshot encoded as base64 is required.');
@@ -39,12 +60,12 @@ async function analyzeScreen(goal, base64Jpeg) {
       messages: [
         {
           role: 'system',
-          content: 'You are a visual webpage analyst. Describe the visible page and suggest a safe, ordinary next step. Do not attempt to bypass access controls, CAPTCHAs, sign-in checks, or other site restrictions. Return JSON with keys summary and nextStep.',
+          content: 'You are a visual webpage analyst. Analyze the supplied screenshot. Identify whether it shows a Cloudflare challenge, access-denied page, CAPTCHA, or ordinary webpage. Explain what is visibly shown and suggest safe next steps, such as completing any verification manually or contacting the site owner. Never bypass, solve, automate, or evade a challenge or access control. Return JSON with keys summary, nextStep, cloudflareBlocked.',
         },
         {
           role: 'user',
           content: [
-            { type: 'text', text: `Goal: ${String(goal || 'Summarise this public webpage').slice(0, 1000)}` },
+            { type: 'text', text: `Goal: ${String(goal || 'Summarise this public webpage').slice(0, 1000)}\nCloudflare indicators detected in page markup: ${JSON.stringify(cloudflare)}` },
             { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Jpeg}` } },
           ],
         },
@@ -74,19 +95,33 @@ async function inspectMyApp(targetUrl, goal) {
   try {
     page = await browser.newPage();
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const response = await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 }).catch((error) => {
+      if (error.name === 'TimeoutError') return null;
+      throw error;
+    });
+    const title = await page.title().catch(() => '');
+    const pageText = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
+    const html = await page.content().catch(() => '');
+    const cloudflare = detectCloudflareBlock(title, pageText, html);
     const screenshot = await page.screenshot({
       type: 'jpeg',
       quality: 85,
       encoding: 'base64',
       fullPage: false,
     });
-    const analysis = await analyzeScreen(goal, screenshot);
-    return { url: url.toString(), title: await page.title(), analysis };
+    const analysis = await analyzeScreen(goal, screenshot, cloudflare);
+    return {
+      url: url.toString(),
+      title,
+      httpStatus: response ? response.status() : null,
+      cloudflare,
+      screenshotAnalyzedByGroq: true,
+      analysis
+    };
   } finally {
     if (page) await page.close().catch(() => {});
     browser.disconnect();
   }
 }
 
-module.exports = { getBrowser, analyzeScreen, inspectMyApp };
+module.exports = { getBrowser, analyzeScreen, inspectMyApp, detectCloudflareBlock };
