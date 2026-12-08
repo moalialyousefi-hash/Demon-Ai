@@ -107,6 +107,7 @@ const {
 const { loginToSparx, runHomeworkInDM, getFastBrowser } = require('./solver');
 const { buildReaderDashboard, loginToReader, runReaderInDM } = require('./reader');
 const { scrapePublicPage } = require('./scraper');
+const { inspectMyApp } = require('./browserless-groq-test');
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const savedAccounts = new Map();
@@ -563,12 +564,34 @@ client.once('clientReady', async () => {
   const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
   const cmd = new SlashCommandBuilder().setName('setup').setDescription('Post the Demon AI dashboard');
   const scrapeCmd = new SlashCommandBuilder().setName('scrape').setDescription('Extract text from a public webpage').addStringOption(option => option.setName('url').setDescription('Public HTTP or HTTPS webpage URL').setRequired(true));
-  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: [cmd.toJSON(), scrapeCmd.toJSON()] });
+  const browserAiCmd = new SlashCommandBuilder().setName('browser-ai').setDescription('Inspect a public webpage with Browserless and Groq vision')
+    .addStringOption(option => option.setName('url').setDescription('Public HTTP or HTTPS webpage URL').setRequired(true))
+    .addStringOption(option => option.setName('goal').setDescription('What should the AI look for?').setRequired(false));
+  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: [cmd.toJSON(), scrapeCmd.toJSON(), browserAiCmd.toJSON()] });
   console.log('Dashboard /setup command registered!');
 });
 
 client.on('interactionCreate', async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === 'browser-ai') {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      try {
+        const result = await inspectMyApp(
+          interaction.options.getString('url', true),
+          interaction.options.getString('goal') || 'Summarise this public webpage and identify its main interface elements.'
+        );
+        const summary = String(result.analysis?.summary || 'No summary returned.').slice(0, 1200);
+        const nextStep = String(result.analysis?.nextStep || 'Review the webpage manually.').slice(0, 500);
+        await interaction.editReply({
+          content: '**Groq Browser AI**\\n' + '**Page:** ' + String(result.title || result.url).slice(0, 180) +
+            '\\n**Summary:** ' + summary + '\\n**Suggested next step:** ' + nextStep
+        });
+      } catch (error) {
+        await interaction.editReply({ content: '❌ Browser AI: ' + String(error.message || error).slice(0, 1400) });
+      }
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === 'scrape') {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       try {
