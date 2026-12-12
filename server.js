@@ -27,7 +27,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ error: "Missing target url" }));
       }
 
-      const endpoint = new URL("https://browserless.io");
+      const endpoint = new URL("https://production-lon.browserless.io/unblock");
       endpoint.searchParams.set("token", API_KEY);
       endpoint.searchParams.set("proxy", "residential");
 
