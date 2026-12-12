@@ -1,6 +1,6 @@
 'use strict';
 
-const { BrightDataClient } = require('@brightdata/sdk');
+const { bdclient } = require('@brightdata/sdk');
 
 function validatePublicUrl(input) {
   const url = new URL(input);
@@ -13,7 +13,33 @@ function validatePublicUrl(input) {
     throw new Error('URLs containing credentials are not allowed.');
   }
 
+  if (
+    url.hostname === 'localhost' ||
+    url.hostname.endsWith('.localhost') ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '::1' ||
+    url.hostname === '0.0.0.0'
+  ) {
+    throw new Error('Local addresses are not supported.');
+  }
+
   return url;
+}
+
+function htmlToText(html) {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function scrapePublicPage(input) {
@@ -24,48 +50,46 @@ async function scrapePublicPage(input) {
     throw new Error('BRIGHTDATA_API_KEY is missing from Railway Variables.');
   }
 
-  const client = new BrightDataClient(apiKey, {
-    zone: process.env.BRIGHTDATA_ZONE || 'web_unlocker1'
+  const client = new bdclient({
+    apiKey,
+    webUnlockerZone:
+      process.env.BRIGHTDATA_WEB_UNLOCKER_ZONE || 'sdk_unlocker'
   });
 
-  const result = await client.webUnlocker.unlock(url.toString());
+  try {
+    const result = await client.scrapeUrl(url.toString());
 
-  const html = typeof result === 'string'
-    ? result
-    : result?.body || result?.data || '';
+    const html = typeof result === 'string'
+      ? result
+      : result?.data || result?.content || result?.html || '';
 
-  if (!html || typeof html !== 'string') {
-    throw new Error('Bright Data returned no HTML content.');
+    if (typeof html !== 'string' || !html.trim()) {
+      throw new Error('Bright Data returned an empty or unexpected response.');
+    }
+
+    if (html.length > 2000000) {
+      throw new Error('Website response exceeds the 2 MB limit.');
+    }
+
+    const title = (
+      html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+      || url.hostname
+    )
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/gi, '&')
+      .trim()
+      .slice(0, 180);
+
+    return {
+      title,
+      text: htmlToText(html).slice(0, 4500),
+      url: url.toString()
+    };
+  } finally {
+    if (typeof client.close === 'function') {
+      await client.close();
+    }
   }
-
-  if (html.length > 2000000) {
-    throw new Error('Website response exceeds the 2 MB limit.');
-  }
-
-  const title = (
-    html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
-    || url.hostname
-  )
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .trim()
-    .slice(0, 180);
-
-  const text = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 4500);
-
-  return {
-    title,
-    text,
-    url: url.toString()
-  };
 }
 
 module.exports = { scrapePublicPage };
