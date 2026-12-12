@@ -1,15 +1,9 @@
 require('dotenv').config();
-<<<<<<< HEAD
-const http = require('node:http');
-const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, Events } = require('discord.js');
-const { scrapePublicPage } = require('./scraper');
-=======
 const crypto = require('crypto');
 const { buildProgressCard } = require("./progress-card");
 const activeTasks = new Map();
 const liveViewers = new Map();
 const http = require('http');
->>>>>>> origin/main
 
 function stopLiveViewer(token) {
   const viewer = liveViewers.get(token);
@@ -17,15 +11,6 @@ function stopLiveViewer(token) {
   liveViewers.delete(token);
 }
 
-<<<<<<< HEAD
-const commands = [
-  new SlashCommandBuilder().setName('ping').setDescription('Check whether Demon AI is online.'),
-  new SlashCommandBuilder()
-    .setName('scrape')
-    .setDescription('Read text from a permitted public webpage using ScraperAPI.')
-    .addStringOption(option => option.setName('url').setDescription('Public HTTP or HTTPS webpage URL').setRequired(true))
-].map(command => command.toJSON());
-=======
 function registerLiveViewer(page, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const viewer = { page, userId, expiryTimer: null };
@@ -124,7 +109,6 @@ const { loginToSparx, runHomeworkInDM, getFastBrowser } = require('./solver');
 const { buildReaderDashboard, loginToReader, runReaderInDM } = require('./reader');
 const { scrapePublicPage } = require('./scraper');
 const { inspectMyApp } = require('./browserless-groq-test');
->>>>>>> origin/main
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const savedAccounts = new Map();
@@ -132,22 +116,12 @@ const userSessions = new Map();
 
 function saveState() {
   try {
-<<<<<<< HEAD
-    const rest = new REST({ version: '10' }).setToken(token);
-    await rest.put(Routes.applicationCommands(clientId), { body: commands });
-    console.log('[DISCORD] Registered /ping and /scrape.');
-  } catch (error) {
-    console.error('[DISCORD] Command registration failed:', error.message);
-  }
-});
-=======
     fs.writeFileSync('sessions.json', JSON.stringify({
       saved: Array.from(savedAccounts.entries()),
       sessions: Array.from(userSessions.entries())
     }));
   } catch (e) {}
 }
->>>>>>> origin/main
 
 try {
   if (fs.existsSync('sessions.json')) {
@@ -155,16 +129,6 @@ try {
     (raw.saved || []).forEach(([k, v]) => savedAccounts.set(k, Array.isArray(v) ? v : [v]));
     (raw.sessions || []).forEach(([k, v]) => userSessions.set(k, v));
   }
-<<<<<<< HEAD
-  if (interaction.commandName === 'scrape') {
-    await interaction.deferReply({ ephemeral: true });
-    try {
-      const result = await scrapePublicPage(interaction.options.getString('url', true));
-      const excerpt = result.text || '(No readable page text was found.)';
-      await interaction.editReply({
-        content: '**' + result.title.replace(/[\r\n]/g, ' ').slice(0, 180) + '**\n' +
-          result.url + '\n\n' + (excerpt.length > 1600 ? excerpt.slice(0, 1600) + '…' : excerpt)
-=======
 } catch (e) {}
 
 client.on('error', err => console.error('[DISCORD CLIENT ERROR]', err));
@@ -299,7 +263,6 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         percent,
         status,
         cancelId: "cancel_task_btn"
->>>>>>> origin/main
       });
       try {
         if (!statusMsg) {
