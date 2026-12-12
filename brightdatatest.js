@@ -2,7 +2,7 @@
 const puppeteer = require('puppeteer-core');
 const {
     AUTH = 'brd-customer-hl_6e5d66d3-zone-scraping_browser1:[replace with password]',
-    TARGET_URL = 'https://reader.sparx-learning.com/library/',
+    TARGET_URL = 'https://reader.sparx-learning.com/',
 } = process.env;
 
 async function scrape(url = TARGET_URL) {
