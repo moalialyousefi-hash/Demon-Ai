@@ -1,15 +1,11 @@
 {
-  "name": "demon-ai",
+  "name": "browserless-unblock-service",
   "version": "1.0.0",
-  "main": "index.js",
+  "type": "module",
   "scripts": {
-    "start": "node index.js"
+    "start": "node server.js"
   },
-  "dependencies": {
-    "discord.js": "^14.28.1",
-    "dotenv": "^18.0.10",
-    "puppeteer": "^25.19.0",
-    "@napi-rs/canvas": "^1.2.0",
-    "openai": "^7.62.0"
+  "engines": {
+    "node": ">=20.0.0"
   }
 }
