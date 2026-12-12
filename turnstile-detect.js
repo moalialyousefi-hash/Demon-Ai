@@ -13,7 +13,7 @@ async function checkVerification() {
 
         console.log('Opening RANDOM.ORG account page...');
 
-        await page.goto('https://accounts.random.org/', {
+        await page.goto('https://reader.sparx-learning.com/', {
             waitUntil: 'domcontentloaded',
             timeout: 60000
         });
