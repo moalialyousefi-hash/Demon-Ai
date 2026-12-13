@@ -352,10 +352,10 @@ const files = [];
 if (page) {
 const buf = await Promise.race([page.screenshot({ type: "jpeg", quality: 80 }), new Promise(r => setTimeout(() => r(null), 3500))]).catch(() => null);
 if (buf) files.push({ attachment: buf, name: "login-error.jpg" });
+const stoppedUrl = page ? page.url().split(/[?#]/, 1)[0] : "Browser page unavailable";
 page.close().catch(() => {});
 page = null;
 }
-const stoppedUrl = page ? page.url() : "Browser page unavailable";
 return await notifyError("❌ Sparx Reader login failed: " + err.message + "\nStopped URL: " + stoppedUrl, files);
 } finally {
 clearTimeout(hardTimer);
