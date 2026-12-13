@@ -256,7 +256,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page = null;
       }
       if (browser) await browser.close().catch(() => {});
-      await notifyError("❌ Sparx Reader login timed out after 90s (" + where + ").", files);
+      await notifyError("❌ Sparx Reader login timed out after 90s.\nStopped URL: " + where, files);
     }, 90000);
 
     try {
@@ -346,7 +346,8 @@ if (buf) files.push({ attachment: buf, name: "login-error.jpg" });
 page.close().catch(() => {});
 page = null;
 }
-return await notifyError("❌ Sparx Reader login failed: " + err.message, files);
+const stoppedUrl = page ? page.url() : "Browser page unavailable";
+return await notifyError("❌ Sparx Reader login failed: " + err.message + "\nStopped URL: " + stoppedUrl, files);
 } finally {
 clearTimeout(hardTimer);
 if (page) page.close().catch(() => {});
