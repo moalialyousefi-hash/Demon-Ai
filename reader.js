@@ -239,7 +239,7 @@ async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
 }
 
 async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
-  const readerHost = ["reader", "sparx-learning", "com"].join(".");
+  const readerHost = ["sparxreader", "com"].join(".");
   const readerUrl = "https://" + readerHost + "/";
   if (typeof hardenPage === "function") await hardenPage(page);
 
@@ -268,8 +268,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   const isLoggedIn = () => Promise.race([
     page.evaluate((host) => {
       const u = window.location.href.toLowerCase();
-      if (!u.includes(host)) return false;
-      if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u.includes("sparxreader.com")) return false;
+      if (!u.includes("https://sparx-learning.com") || u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline")) return false;
       const t = (document.body?.innerText || "").toLowerCase();
       if (!t || t.length < 25) return false;
       if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("student login") || t.includes("enable javascript") || t.includes("just a moment")) return false;
@@ -298,7 +297,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       if(!pressed){
         await page.waitForFunction(() => location.href.includes("selectschool") || location.href.includes("auth.") || document.querySelectorAll("input, button, a").length > 0, { timeout: 8000 }).catch(() => {});
         if (!page.url().includes("selectschool") && !page.url().includes("auth.")) {
-          await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+          await page.goto("https://sparxreader.com", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+          await clickScannedControl(page, ["log in", "student login", "sign in"], false, 7000).catch(() => {});
         }
       }
     }
