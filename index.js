@@ -333,6 +333,8 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       finished = true;
       clearTimeout(hardTimer);
 
+      const debugSnap = await page.evaluate(() => ({ url: location.href, title: document.title, text: (document.body?.innerText || "").slice(0, 600), imgs: Array.from(document.querySelectorAll("img")).map(i => ({ alt: i.alt, src: (i.src || "").slice(0, 80) })) })).catch(e => ({ err: e.message }));
+      console.log("[READER DEBUG SNAP]", JSON.stringify(debugSnap));
       console.log("[READER BOOKS DETECTED]", JSON.stringify(scraped.books));
       const books = scraped.books;
       const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Continue Current Book", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
