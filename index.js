@@ -549,15 +549,17 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     clearInterval(statusTicker);
     if (keepLiveOpen && liveToken && page) {
       const livePage = page;
-      setTimeout(() => {
+      const liveBrowser = browser;
+      setTimeout(async () => {
         stopLiveViewer(liveToken);
-        if (livePage && !livePage.isClosed()) livePage.close().catch(() => {});
+        if (livePage && !livePage.isClosed()) await livePage.close().catch(() => {});
+        if (liveBrowser) await liveBrowser.close().catch(() => {});
       }, 5 * 60 * 1000).unref?.();
     } else {
       if (liveToken) stopLiveViewer(liveToken);
       if (page) await page.close().catch(() => {});
+      if (browser) await browser.close().catch(() => {});
     }
-    // keep sharedBrowser warm
   }
 }
 
