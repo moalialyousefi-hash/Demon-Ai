@@ -17,17 +17,17 @@ const userSessions = new Map();
 function buildProgressCard({ title, platform, method, percent, status }) {
   const value = Math.max(0, Math.min(100, Number(percent) || 0));
   const filled = Math.round(value / 10);
-  const bar = "█".repeat(filled) + "░".repeat(10 - filled);
+  const bar = "[" + "#".repeat(filled) + ".".repeat(10 - filled) + "]";
 
   const card = new ContainerBuilder()
     .setAccentColor(0x5865F2)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        "## " + title + "\\n" +
-        "**Platform:** " + platform + "\\n" +
-        "**Login:** " + method + "\\n" +
-        "**Progress:** " + bar + " " + value + "%\\n" +
-        "**Status:** " + status
+        `## ${title}
+**Platform:** ${platform}
+**Login:** ${method}
+**Progress:** ${bar} ${value}%
+**Status:** ${status}`
       )
     );
 
@@ -327,8 +327,9 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       finished = true;
       clearTimeout(hardTimer);
 
-      const books = [{ id: 'current', title: 'Continue Current Book' }, ...scraped.books];
-      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books.at(0).title, readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
+      console.log("[READER BOOKS DETECTED]", JSON.stringify(scraped.books));
+      const books = scraped.books;
+      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Book title not detected", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
       saveState();
       await sendLoginCard(100, "Signed in successfully!");
