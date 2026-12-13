@@ -11,9 +11,19 @@ const cookieJar = new Map();
 
 let sharedBrowser = null;
 async function getLoginBrowser() {
-  const raw = (process.env.BRIGHTDATA_WSS || process.env.BRIGHTDATA_AUTH || "").trim();
-  if (!raw) throw new Error("BRIGHTDATA_WSS is missing in Railway Variables");
-  const ws = raw.startsWith("ws") ? raw : "wss://" + raw + "@brd.superproxy.io:9222";
+  const user = (process.env.BRIGHTDATA_BROWSER_API_USERNAME || "").trim();
+  const pass = (process.env.BRIGHTDATA_BROWSER_API_PASSWORD || "").trim();
+  const fallback = (process.env.browser_api || process.env.BRIGHTDATA_WSS || "").trim();
+
+  let ws = "";
+  if (user && pass) {
+    ws = "wss://" + user + ":" + pass + "@brd.superproxy.io:9222";
+  } else if (fallback) {
+    ws = fallback.startsWith("ws") ? fallback : "wss://" + fallback + "@brd.superproxy.io:9222";
+  } else {
+    throw new Error("BRIGHTDATA_BROWSER_API_USERNAME / PASSWORD missing in Railway Variables");
+  }
+
   console.log("[STEP] Connecting to Bright Data Scraping Browser for login...");
   return await puppeteer.connect({ browserWSEndpoint: ws });
 }
