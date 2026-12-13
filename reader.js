@@ -247,7 +247,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   }).catch(() => false);
   if (isCloudflareChallenge) {
     console.log("[READER] Cloudflare security-check page detected.");
-    throw new Error("Sparx displayed a Cloudflare security check. Screenshot will be captured by the login error handler.");
+    throw new Error("Reader login could not continue. A screenshot has been attached for diagnosis.");
   }
 
   const dismiss = async () => {
