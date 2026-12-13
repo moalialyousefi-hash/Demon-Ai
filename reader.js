@@ -246,7 +246,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       Array.from(document.querySelectorAll("iframe")).some(f => /challenges\.cloudflare\.com/i.test(f.src || ""));
   }).catch(() => false);
   if (isCloudflareChallenge) {
-    throw new Error("Sparx is showing a Cloudflare security check. Complete it yourself in an authorised browser, then try Demon again. Demon will not click or bypass security checks.");
+    console.log("[READER] Cloudflare security-check page detected.");
+    throw new Error("Sparx displayed a Cloudflare security check. Screenshot will be captured by the login error handler.");
   }
 
   const dismiss = async () => {
