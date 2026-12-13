@@ -508,7 +508,10 @@ async function runReaderInDM(user, session, getFastBrowser) {
         srpGained += 20;
       } else {
         const waitMs = Math.max(6000, Math.min(40000, Math.round(((state.words || 140) / wpm) * 60000)));
-        await dmMsg.edit(buildReaderProgress(session, "Reading at " + wpm + " WPM...", elapsedSec, srpGained, srpTarget)).catch(() => {});
+        const liveShot = await page.screenshot({ type: "jpeg", quality: 70 }).catch(() => null);
+        const liveFiles = liveShot ? [new AttachmentBuilder(Buffer.from(liveShot), { name: "reader_live.jpg" })] : [];
+        const pageHint = await page.evaluate(() => (document.body?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 140)).catch(() => "");
+        await dmMsg.edit(buildReaderProgress(session, "Reading at " + wpm + " WPM... (" + pageHint + ")", elapsedSec, srpGained, srpTarget, liveFiles)).catch(() => {});
         await new Promise(r => setTimeout(r, waitMs));
         const clicked = await clickText(page, "i have read", false) ||
                         await clickText(page, "answer question", false) ||
