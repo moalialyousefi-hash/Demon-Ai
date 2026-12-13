@@ -29,9 +29,9 @@ function validatePublicUrl(input) {
 
 function htmlToText(html) {
   return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<noscript\\b[^>]*>[\\s\\S]*?<\\/noscript>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -39,8 +39,23 @@ function htmlToText(html) {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
+    .replace(/\\s+/g, ' ')
     .trim();
+}
+
+function isCloudflareChallenge(html, title, status) {
+  const sample = (String(title || '') + ' ' + String(html || '').slice(0, 250000)).toLowerCase();
+  const challengeMarkers = [
+    'just a moment...',
+    'checking your browser',
+    'attention required! | cloudflare',
+    'cf-chl-',
+    'challenge-platform',
+    '/cdn-cgi/challenge-platform/'
+  ];
+
+  return challengeMarkers.some(marker => sample.includes(marker)) ||
+    ([403, 429, 503].includes(status) && sample.includes('cloudflare'));
 }
 
 async function scrapePublicPage(input) {
@@ -65,7 +80,7 @@ async function scrapePublicPage(input) {
     });
 
     const page = await browser.newPage();
-    await page.goto(url.toString(), {
+    const response = await page.goto(url.toString(), {
       waitUntil: 'domcontentloaded',
       timeout: 120000
     });
@@ -85,10 +100,18 @@ async function scrapePublicPage(input) {
       .trim()
       .slice(0, 180);
 
+    const status = response ? response.status() : null;
+    if (isCloudflareChallenge(html, title, status)) {
+      throw new Error(
+        'Cloudflare protection was detected. Bright Data returned a verification/challenge page rather than the requested content. This scraper does not bypass the challenge; use a permitted access method or complete verification manually.'
+      );
+    }
+
     return {
       title,
       text: htmlToText(html).slice(0, 4500),
-      url: url.toString()
+      url: url.toString(),
+      status
     };
   } finally {
     if (browser) {
