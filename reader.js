@@ -239,7 +239,7 @@ async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
 }
 
 async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
-  const readerHost = ["sparxreader", "com"].join(".");
+  const readerHost = ["reader", "sparx-learning", "com"].join(".");
   const readerUrl = "https://" + readerHost + "/";
   if (typeof hardenPage === "function") await hardenPage(page);
 
@@ -297,8 +297,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       if(!pressed){
         await page.waitForFunction(() => location.href.includes("selectschool") || location.href.includes("auth.") || document.querySelectorAll("input, button, a").length > 0, { timeout: 8000 }).catch(() => {});
         if (!page.url().includes("selectschool") && !page.url().includes("auth.")) {
-          await page.goto("https://sparxreader.com", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
-          await clickScannedControl(page, ["log in", "student login", "sign in"], false, 7000).catch(() => {});
+          await page.waitForFunction(() => location.href.includes("selectschool") || location.href.includes("auth.") || document.querySelector("input") !== null, { timeout: 25000 }).catch(() => {});
         }
       }
     }
