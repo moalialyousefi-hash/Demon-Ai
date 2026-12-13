@@ -1,6 +1,6 @@
 'use strict';
 
-const { bdclient } = require('@brightdata/sdk');
+const puppeteer = require('puppeteer');
 
 function validatePublicUrl(input) {
   const url = new URL(input);
@@ -13,12 +13,13 @@ function validatePublicUrl(input) {
     throw new Error('URLs containing credentials are not allowed.');
   }
 
+  const hostname = url.hostname.toLowerCase();
   if (
-    url.hostname === 'localhost' ||
-    url.hostname.endsWith('.localhost') ||
-    url.hostname === '127.0.0.1' ||
-    url.hostname === '::1' ||
-    url.hostname === '0.0.0.0'
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname === '0.0.0.0'
   ) {
     throw new Error('Local addresses are not supported.');
   }
@@ -44,39 +45,43 @@ function htmlToText(html) {
 
 async function scrapePublicPage(input) {
   const url = validatePublicUrl(input);
-  const apiKey = process.env.BRIGHTDATA_API_KEY;
+  const username = process.env.BRIGHTDATA_BROWSER_API_USERNAME;
+  const password = process.env.BRIGHTDATA_BROWSER_API_PASSWORD;
 
-  if (!apiKey) {
-    throw new Error('BRIGHTDATA_API_KEY is missing from Railway Variables.');
+  if (!username || !password) {
+    throw new Error(
+      'Bright Data Browser API credentials are missing from Railway Variables.'
+    );
   }
 
-  const client = new bdclient({
-    apiKey,
-    webUnlockerZone:
-      process.env.BRIGHTDATA_WEB_UNLOCKER_ZONE || 'sdk_unlocker'
-  });
+  const auth = `${encodeURIComponent(username)}:${encodeURIComponent(password)}`;
+  const browserWSEndpoint = `wss://${auth}@brd.superproxy.io:9222`;
+
+  let browser;
 
   try {
-    const result = await client.scrapeUrl(url.toString());
+    browser = await puppeteer.connect({
+      browserWSEndpoint
+    });
 
-    const html = typeof result === 'string'
-      ? result
-      : result?.data || result?.content || result?.html || '';
+    const page = await browser.newPage();
+    await page.goto(url.toString(), {
+      waitUntil: 'domcontentloaded',
+      timeout: 120000
+    });
+
+    const html = await page.content();
 
     if (typeof html !== 'string' || !html.trim()) {
-      throw new Error('Bright Data returned an empty or unexpected response.');
+      throw new Error('Bright Data Browser API returned an empty page.');
     }
 
     if (html.length > 2000000) {
       throw new Error('Website response exceeds the 2 MB limit.');
     }
 
-    const title = (
-      html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]
-      || url.hostname
-    )
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/gi, '&')
+    const title = (await page.title() || url.hostname)
+      .replace(/[\\*_~`]/g, '')
       .trim()
       .slice(0, 180);
 
@@ -86,8 +91,8 @@ async function scrapePublicPage(input) {
       url: url.toString()
     };
   } finally {
-    if (typeof client.close === 'function') {
-      await client.close();
+    if (browser) {
+      await browser.close().catch(() => {});
     }
   }
 }
