@@ -1,7 +1,7 @@
 const { hardenPage } = require("./solver");
 const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, SeparatorBuilder, MessageFlags, AttachmentBuilder
+  ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, SeparatorBuilder, MessageFlags, AttachmentBuilder
 } = require("discord.js");
 
 function buildReaderDashboard(session) {
@@ -99,6 +99,14 @@ function buildReaderProgress(session, statusText, elapsedSec, srpGained, srpTarg
     container.addTextDisplayComponents(textBlock);
   }
 
+  if (extraFiles.length) {
+    const gallery = new MediaGalleryBuilder();
+    for (const f of extraFiles) {
+      const fname = f.name || f.attachment?.name || "reader_error.png";
+      gallery.addItems(new MediaGalleryItemBuilder().setURL("attachment://" + fname));
+    }
+    container.addMediaGalleryComponents(gallery);
+  }
   const payload = { flags: MessageFlags.IsComponentsV2, components: [container] };
   if (extraFiles.length) payload.files = extraFiles;
   return payload;
@@ -447,8 +455,10 @@ async function runReaderInDM(user, session, getFastBrowser) {
   let browser, page;
   try {
     browser = await getFastBrowser();
-    const ctx = browser.createBrowserContext ? await browser.createBrowserContext() : browser;
-    page = await ctx.newPage();
+    page = await browser.newPage();
+    if (Array.isArray(session.cookies) && session.cookies.length > 0) {
+      await page.setCookie(...session.cookies).catch(() => {});
+    }
     await loginToReader(page, session.school, session.username, session.password, session.isMicrosoft);
 
     await dmMsg.edit(buildReaderProgress(session, "Opening book...", Math.floor((Date.now() - startTs) / 1000), 0, srpTarget));
@@ -518,7 +528,10 @@ async function runReaderInDM(user, session, getFastBrowser) {
     const files = errShot ? [new AttachmentBuilder(Buffer.from(errShot), { name: "reader_error.png" })] : [];
     const totalSec = Math.floor((Date.now() - startTs) / 1000);
     await dmMsg.edit(buildReaderProgress(session, "Stopped: " + err.message, totalSec, srpGained, srpTarget, files));
-  } finally { if (page) await page.close().catch(() => {}); }
+  } finally {
+    if (page) await page.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
+  }
 }
 
 module.exports = { buildReaderDashboard, loginToReader, runReaderInDM };

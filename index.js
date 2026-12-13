@@ -336,8 +336,9 @@ async function performSparxLogin(interaction, { school, username, password, isMi
       const debugSnap = await page.evaluate(() => ({ url: location.href, title: document.title, text: (document.body?.innerText || "").slice(0, 600), imgs: Array.from(document.querySelectorAll("img")).map(i => ({ alt: i.alt, src: (i.src || "").slice(0, 80) })) })).catch(e => ({ err: e.message }));
       console.log("[READER DEBUG SNAP]", JSON.stringify(debugSnap));
       console.log("[READER BOOKS DETECTED]", JSON.stringify(scraped.books));
+      const cookies = await page.cookies().catch(() => []);
       const books = scraped.books;
-      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Continue Current Book", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
+      const session = { platform: 'reader', school, username, password, isMicrosoft, cookies, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Continue Current Book", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
       saveState();
       await sendLoginCard(100, "Signed in successfully!");
@@ -682,7 +683,7 @@ if (interaction.customId === 'custom_wpm_btn') {
       if (!session) return await interaction.reply({ content: 'Session expired. Log in again!', flags: 64 });
       const started = new ContainerBuilder().setAccentColor(0xED4245).addTextDisplayComponents(new TextDisplayBuilder().setContent('### 📖 Sparx Reader started in Direct Messages!'));
       await interaction.update({ flags: MessageFlags.IsComponentsV2, components: [started] });
-      runReaderInDM(interaction.user, session, getFastBrowser).catch(err => interaction.user.send('Reader Error: ' + (err?.message || err)).catch(() => {}));
+      runReaderInDM(interaction.user, session, getLoginBrowser).catch(err => interaction.user.send('Reader Error: ' + (err?.message || err)).catch(() => {}));
       return;
     }
     if (interaction.customId === 'switch_to_maths_btn') {
