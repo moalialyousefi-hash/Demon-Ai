@@ -14,6 +14,27 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const savedAccounts = new Map();
 const userSessions = new Map();
 
+function buildProgressCard({ title, platform, method, percent, status }) {
+  const value = Math.max(0, Math.min(100, Number(percent) || 0));
+  const filled = Math.round(value / 10);
+  const bar = "█".repeat(filled) + "░".repeat(10 - filled);
+
+  const card = new ContainerBuilder()
+    .setAccentColor(0x5865F2)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        "## " + title + "\\n" +
+        "**Platform:** " + platform + "\\n" +
+        "**Login:** " + method + "\\n" +
+        "**Progress:** " + bar + " " + value + "%\\n" +
+        "**Status:** " + status
+      )
+    );
+
+  return { flags: MessageFlags.IsComponentsV2, components: [card] };
+}
+
+
 function saveState() {
   try {
     fs.writeFileSync('sessions.json', JSON.stringify({
