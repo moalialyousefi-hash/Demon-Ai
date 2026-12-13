@@ -294,9 +294,12 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     }).catch(()=>null);
     if(authLink) await page.goto(authLink,{waitUntil:"domcontentloaded",timeout: 45000}).catch(()=>{});
     else {
-      const pressed=await clickScannedControl(page,["log in","student login","sign in","continue"],false,5000);
+      const pressed=await clickScannedControl(page,["log in","student login","sign in","continue"],false,4000);
       if(!pressed){
-        await page.waitForFunction(() => location.href.includes("selectschool") || location.href.includes("auth.") || document.querySelectorAll("input, button, a").length > 0, { timeout: 20000 }).catch(() => {});
+        await page.waitForFunction(() => location.href.includes("selectschool") || location.href.includes("auth.") || document.querySelectorAll("input, button, a").length > 0, { timeout: 8000 }).catch(() => {});
+        if (!page.url().includes("selectschool") && !page.url().includes("auth.")) {
+          await page.goto("https://sparx-learning.com", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+        }
       }
     }
     await waitForInteractivePage(page,8000);
