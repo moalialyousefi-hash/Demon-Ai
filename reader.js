@@ -240,7 +240,7 @@ async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
 
 async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
   const readerHost = ["reader", "sparx-learning", "com"].join(".");
-  const readerUrl = "https://" + readerHost + "/";
+  const readerUrl = "https://sparx-learning.com";
   if (typeof hardenPage === "function") await hardenPage(page);
 
   await onStatus("🌐 Opening Sparx Reader...");
