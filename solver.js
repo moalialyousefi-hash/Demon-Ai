@@ -17,7 +17,8 @@ async function getLoginBrowser() {
 
   let ws = "";
   if (user && pass) {
-    ws = "wss://" + user + ":" + pass + "@brd.superproxy.io:9222";
+    const gbUser = user.includes("-country-") ? user : user + "-country-gb";
+    ws = "wss://" + gbUser + ":" + pass + "@brd.superproxy.io:9222";
   } else if (fallback) {
     ws = fallback.startsWith("ws") ? fallback : "wss://" + fallback + "@brd.superproxy.io:9222";
   } else {
