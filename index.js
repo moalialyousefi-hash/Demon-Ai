@@ -437,7 +437,7 @@ clearTimeout(hardTimer);
 if (keepLiveOpen && liveToken && page) {
   const livePage = page;
   const liveBrowser = browser;
-  setTimeout(() => {
+  setTimeout(async () => {
     stopLiveViewer(liveToken);
     if (livePage && !livePage.isClosed()) livePage.close().catch(() => {});
     if (liveBrowser) await liveBrowser.close().catch(() => {});
