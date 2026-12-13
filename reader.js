@@ -244,7 +244,8 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   if (typeof hardenPage === "function") await hardenPage(page);
 
   await onStatus("🌐 Opening Sparx Reader...");
-  await page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(e => { throw new Error("Could not load Sparx Reader (" + e.message + ")"); });
+  await page.goto(readerUrl, { waitUntil: "networkidle2", timeout: 45000 }).catch(() => page.goto(readerUrl, { waitUntil: "domcontentloaded", timeout: 45000 })).catch(e => { throw new Error("Could not load Sparx Reader (" + e.message + ")"); });
+  await page.waitForFunction(() => (document.body?.innerText || "").trim().length > 20 || document.querySelectorAll("button, a, input").length > 0, { timeout: 15000 }).catch(() => {});
   await onStatus("🔍 Loaded page: " + page.url().split("?")[0]);
 
   const isCloudflareChallenge = await page.evaluate(() => {
@@ -270,9 +271,9 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       if (!u.includes(host)) return false;
       if (u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline") || u.includes("sparxreader.com")) return false;
       const t = (document.body?.innerText || "").toLowerCase();
-      if (!t || t.length < 15) return false;
-      if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("enable javascript") || t.includes("just a moment")) return false;
-      return true;
+      if (!t || t.length < 25) return false;
+      if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("student login") || t.includes("enable javascript") || t.includes("just a moment")) return false;
+      return /\bsrp\b|library|my books|continue reading|start reading|reading goal|your books|current book|points/.test(t);
     }, readerHost),
     new Promise(r => setTimeout(() => r(false), 1500))
   ]).catch(() => false);
