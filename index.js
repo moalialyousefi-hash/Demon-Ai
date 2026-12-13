@@ -337,7 +337,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
         page.close().catch(() => {});
         page = null;
       }
-      if (browser) browser.disconnect();
+      if (browser) await browser.close().catch(() => {});
       await notifyError("❌ Sparx Reader login timed out after 90s (" + where + ").", files);
     }, 90000);
 
@@ -440,12 +440,12 @@ if (keepLiveOpen && liveToken && page) {
   setTimeout(() => {
     stopLiveViewer(liveToken);
     if (livePage && !livePage.isClosed()) livePage.close().catch(() => {});
-    if (liveBrowser) liveBrowser.disconnect();
+    if (liveBrowser) await liveBrowser.close().catch(() => {});
   }, 5 * 60 * 1000).unref?.();
 } else {
   if (liveToken) stopLiveViewer(liveToken);
   if (page) page.close().catch(() => {});
-  if (browser) browser.disconnect();
+  if (browser) await browser.close().catch(() => {});
 }
 }
 }
