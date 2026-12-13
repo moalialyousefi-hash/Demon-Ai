@@ -240,7 +240,7 @@ async function findVisibleInput(page, selectorList, timeoutMs = 8000) {
 
 async function loginToReader(page, school, username, password, isMicrosoft, onStatus = async () => {}) {
   const readerHost = ["reader", "sparx-learning", "com"].join(".");
-  const readerUrl = "https://sparx-learning.com";
+  const readerUrl = "https://" + readerHost;
   if (typeof hardenPage === "function") await hardenPage(page);
 
   await onStatus("🌐 Opening Sparx Reader...");
@@ -268,7 +268,9 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   const isLoggedIn = () => Promise.race([
     page.evaluate((host) => {
       const u = window.location.href.toLowerCase();
-      if (!u.includes("https://sparx-learning.com") || u.includes("/login") || u.includes("auth.") || u.includes("microsoftonline")) return false;
+      const hostname = new URL(u).hostname;
+      const baseDomain = host.split(".").slice(1).join(".");
+      if (!(hostname === host || hostname.endsWith("." + baseDomain) || hostname === baseDomain) || u.includes("/login") || u.includes("microsoftonline")) return false;
       const t = (document.body?.innerText || "").toLowerCase();
       if (!t || t.length < 25) return false;
       if (t.includes("select your school") || t.includes("find your school") || t.includes("log in to sparx") || t.includes("student login") || t.includes("enable javascript") || t.includes("just a moment")) return false;
@@ -424,7 +426,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await new Promise(r => setTimeout(r, 450));
     await dismiss();
     if (await isLoggedIn()) return;
-    if (i === 8 && page.url().includes("https://sparx-learning.com")) {
+    if (i === 8 && page.url().includes("sparx-learning.com")) {
       await clickText(page, "log in", true) || await page.keyboard.press("Enter").catch(() => {});
     }
     const authErr = await Promise.race([
