@@ -283,7 +283,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
       }
       return null;
     }).catch(()=>null);
-    if(authLink) await page.goto(authLink,{waitUntil:"domcontentloaded",timeout:15000}).catch(()=>{});
+    if(authLink) await page.goto(authLink,{waitUntil:"domcontentloaded",timeout: 45000}).catch(()=>{});
     else {
       const pressed=await clickScannedControl(page,["log in","student login","sign in","continue"],false,7000);
       if(!pressed){const seen=await scanVisibleControls(page);throw new Error("No sign-in control found. Visible controls: "+seen.map(x=>x.text).slice(0,8).join(" | "));}
