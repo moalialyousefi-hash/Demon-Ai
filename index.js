@@ -293,30 +293,36 @@ async function performSparxLogin(interaction, { school, username, password, isMi
 
       await sendLoginCard(90, "Signed in. Scanning your bookshelf...");
       let scraped = { name: "Student", coverImg: null, books: [] };
-      for (let attempt = 0; attempt < 6; attempt++) {
+      for (let attempt = 0; attempt < 12; attempt++) {
         if (finished) return;
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 900));
         scraped = await page.evaluate(() => {
           const text = document.body ? document.body.innerText : "";
-          const m = text.match(/Hey\s+([A-Za-z0-9_-]+)/i);
+          const m = text.match(/(?:Hey|Hello|Hi)\s+([A-Za-z0-9_-]+)/i);
           const found = [];
           const seen = new Set();
-          for (const img of document.querySelectorAll("img[alt]")) {
+          const ignoreRe = /sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp|library|my books|continue reading|start reading|resume|settings|srp|points|log out|sign out|hello|hey |good morning|good afternoon|good evening|gold reader|silver reader|bronze reader|current task|choose|select|welcome|recently|home|reading|progress|leaderboard|help|menu/i;
+
+          for (const img of document.querySelectorAll("img")) {
             const alt = (img.getAttribute("alt") || "").replace(/\s*book cover$/i, "").trim();
-            if (alt.length > 2 && alt.length < 90 && !/sparx|logo|avatar|icon|cookie|profile|_astro|academy|trust|stack of books|map of the world|certified b corp/i.test(alt) && !seen.has(alt.toLowerCase())) {
+            if (alt.length > 2 && alt.length < 90 && !ignoreRe.test(alt) && !seen.has(alt.toLowerCase())) {
               seen.add(alt.toLowerCase());
               found.push({ title: alt, cover: img.src || null });
             }
           }
-          for (const el of document.querySelectorAll("h1, h2, h3, h4, [aria-label], [class*='title' i], [class*='book' i]")) {
-            const raw = (el.getAttribute("aria-label") || el.innerText || "").split("\n").at(0).trim();
-            if (raw.length > 2 && raw.length < 85 && !/sparx|library|my books|continue|resume|settings|srp|points|log out|sign out|hello|hey |good morning|good afternoon|good evening|gold reader|silver reader|bronze reader|current task|choose|select|welcome|recently/i.test(raw) && !seen.has(raw.toLowerCase())) {
-              seen.add(raw.toLowerCase());
-              const cardImg = el.closest("div, li, a, section")?.querySelector("img")?.src || null;
-              found.push({ title: raw, cover: cardImg });
+
+          for (const el of document.querySelectorAll("h1, h2, h3, h4, button, a, [role='button'], [aria-label], [class*='title' i], [class*='book' i]")) {
+            const lines = (el.getAttribute("aria-label") || el.innerText || "").split("\n").map(s => s.trim()).filter(Boolean);
+            for (const raw of lines) {
+              if (raw.length > 2 && raw.length < 85 && !/^\d+/.test(raw) && !ignoreRe.test(raw) && !seen.has(raw.toLowerCase())) {
+                seen.add(raw.toLowerCase());
+                const cardImg = el.closest("div, li, a, button, section")?.querySelector("img")?.src || null;
+                found.push({ title: raw, cover: cardImg });
+              }
             }
           }
-          const books = found.slice(0, 15).map((b, i) => ({ id: "book_" + i, title: b.title, cover: b.cover }));
+
+          const books = found.slice(0, 20).map((b, i) => ({ id: "book_" + i, title: b.title, cover: b.cover }));
           const coverImg = books.find(b => b.cover)?.cover || document.querySelector("main img")?.src || null;
           return { name: m ? m.at(1) : "Student", coverImg, books };
         }).catch(() => ({ name: "Student", coverImg: null, books: [] }));
@@ -329,7 +335,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
 
       console.log("[READER BOOKS DETECTED]", JSON.stringify(scraped.books));
       const books = scraped.books;
-      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Book title not detected", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
+      const session = { platform: 'reader', school, username, password, isMicrosoft, studentName: scraped.name, books, selectedBookTitle: books[0]?.title || "Continue Current Book", readerTime: '30', readerWpm: '220', bookCoverUrl: scraped.coverImg };
       userSessions.set(interaction.user.id, session);
       saveState();
       await sendLoginCard(100, "Signed in successfully!");
