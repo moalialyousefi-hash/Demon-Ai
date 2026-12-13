@@ -106,7 +106,7 @@ const {
   EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder, SeparatorBuilder, MessageFlags,
   ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, LabelBuilder
 } = require('discord.js');
-const { loginToSparx, runHomeworkInDM, getFastBrowser } = require('./solver');
+const { loginToSparx, runHomeworkInDM, getFastBrowser, getLoginBrowser } = require('./solver');
 const { buildReaderDashboard, loginToReader, runReaderInDM } = require('./reader');
 const { scrapePublicPage } = require('./scraper');
 const { inspectMyApp } = require('./browserless-groq-test');
@@ -344,7 +344,7 @@ async function performSparxLogin(interaction, { school, username, password, isMi
     try {
       await sendLoginCard(8, "Connecting to browser...");
       browser = await Promise.race([
-        getFastBrowser(),
+        getLoginBrowser(),
         new Promise((_, rej) => setTimeout(() => rej(new Error("Browser connection timed out after 30s")), 30000))
       ]);
       if (finished) return;
@@ -478,7 +478,7 @@ upsertSavedAccount(interaction.user.id, { school, username, password, isMicrosof
     }, 5000);
 
     browser = await Promise.race([
-      getFastBrowser(),
+      getLoginBrowser(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("Browser connection timed out after 30s")), 30000))
     ]);
     clearInterval(statusTicker);
