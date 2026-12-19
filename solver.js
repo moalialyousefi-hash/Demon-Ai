@@ -679,6 +679,7 @@ const sysPrompt = "You are an expert UK GCSE & KS3 Maths solver for Sparx Maths.
         if (process.env.GEMINI_API_KEY) {
           const gUrl = Buffer.from("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9","base64").toString() + process.env.GEMINI_API_KEY.trim();
           const gRes = await fetch(gUrl, {
+            signal: AbortSignal.timeout(45000),
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -703,6 +704,7 @@ const sysPrompt = "You are an expert UK GCSE & KS3 Maths solver for Sparx Maths.
 
           if (process.env.GEMINI_API_KEY) {
             const gemRes = await fetch("https://googleapis.com" + process.env.GEMINI_API_KEY.trim(), {
+              signal: AbortSignal.timeout(45000),
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -720,6 +722,7 @@ const sysPrompt = "You are an expert UK GCSE & KS3 Maths solver for Sparx Maths.
             rawContent = gemJson.candidates?.at(0)?.content?.parts?.map(p => p.text).join("\n") || "";
           } else if ((process.env.OPENROUTER_API_KEY || process.env.OPEN_ROUTER_API_KEY || process.env.OPENROUTER_KEY || Object.values(process.env).find(v => typeof v === "string" && v.trim().startsWith("sk-or-")))) {
             const orRes = await fetch("https://openrouter.ai" + "/api/v1/chat/completions", {
+              signal: AbortSignal.timeout(45000),
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -884,6 +887,16 @@ const sysPrompt = "You are an expert UK GCSE & KS3 Maths solver for Sparx Maths.
         });
         await new Promise(r => setTimeout(r, 1000));
         totalSolvedCount++;
+        const progressIdx = Math.max(0, Math.min(tasks.length - 1, taskNum - 1));
+        if (tasks[progressIdx]) {
+          tasks[progressIdx].done = Math.min(
+            tasks[progressIdx].total,
+            tasks[progressIdx].done + 1
+          );
+        }
+        await dmMsg.edit(
+          buildProgressPayload(session, targetHw.title, "Submitted " + qCode + " — " + totalSolvedCount + " answers...", tasks)
+        ).catch(() => {});
       }
 
       const onFirstQStill = await page.evaluate((n) => {
