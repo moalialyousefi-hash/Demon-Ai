@@ -359,25 +359,24 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
 
   // Step 2: Credentials (Microsoft SSO or Sparx Login)
   const fastType = async (elHandle, val) => {
-    await Promise.race([
-      (async () => {
-        await elHandle.focus();
-        await elHandle.click({ clickCount: 3 });
-        await elHandle.evaluate(el => {
-          el.value = "";
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-        });
-        await elHandle.evaluate((el, value) => {
-          const setter = Object.getOwnPropertyDescriptor(
-            window.HTMLInputElement.prototype, "value"
-          ).set;
-          setter.call(el, value);
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-          el.dispatchEvent(new Event("change", { bubbles: true }));
-        }, val);
-      })(),
-      new Promise(r => setTimeout(r, 4500))
-    ]);
+    const inputType = await elHandle.evaluate(el => el.type).catch(() => "");
+    await elHandle.focus();
+    await elHandle.click({ clickCount: 3 });
+
+    if (inputType !== "password") {
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type(val, { delay: 35 });
+      return;
+    }
+
+    await elHandle.evaluate((el, value) => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype, "value"
+      ).set;
+      setter.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    }, val);
   };
 
   if (isMicrosoft) {
