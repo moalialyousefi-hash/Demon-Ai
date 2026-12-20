@@ -361,10 +361,20 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
   const fastType = async (elHandle, val) => {
     await Promise.race([
       (async () => {
-        await elHandle.focus().catch(() => {});
-        await elHandle.click({ clickCount: 3 }).catch(() => {});
-        await page.keyboard.press("Backspace").catch(() => {});
-        await page.keyboard.type(val, { delay: 10 });
+        await elHandle.focus();
+        await elHandle.click({ clickCount: 3 });
+        await elHandle.evaluate(el => {
+          el.value = "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await elHandle.evaluate((el, value) => {
+          const setter = Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype, "value"
+          ).set;
+          setter.call(el, value);
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }, val);
       })(),
       new Promise(r => setTimeout(r, 4500))
     ]);
