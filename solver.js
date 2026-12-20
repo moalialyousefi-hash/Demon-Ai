@@ -283,61 +283,79 @@ async function loginToSparxCore(page, school, username, password, isMicrosoft, s
     await page.click('#idSIButton9').catch(() => {});
     await page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
   } else {
-    state.step = 'Typing username & password';
+    state.step = 'Detecting and filling Sparx login form';
     console.log('[STEP]', state.step);
-    await new Promise(r => setTimeout(r, 1000));
-    const alreadyIn = await page.evaluate(() => document.body && (document.body.innerText.includes("Hey ") || document.body.innerText.includes("Homework due"))).catch(() => false);
-    if (alreadyIn) return;
-    for (let w = 0; w < 4; w++) {
-      try {
-        await page.waitForSelector('input[type="password"]', { visible: true, timeout: 4000 });
-        break;
-      } catch (e) {
-        if (w === 3) throw e;
-        await new Promise(r => setTimeout(r, 600));
+
+    const usernameSel = 'input:not([type="hidden"]):not([type="password"])';
+    const passwordSel = 'input[type="password"]';
+
+    await page.waitForSelector(passwordSel, {
+      visible: true,
+      timeout: 15000
+    });
+
+    const usernameField = await page.$(usernameSel);
+    const passwordField = await page.$(passwordSel);
+
+    if (!usernameField || !passwordField) {
+      throw new Error('Sparx username/password fields were not found');
+    }
+
+    state.step = 'Entering username';
+    await usernameField.click({ clickCount: 3 });
+    await usernameField.type(String(username), { delay: 35 });
+
+    state.step = 'Entering password';
+    await passwordField.click({ clickCount: 3 });
+    await passwordField.type(String(password), { delay: 35 });
+
+    const entered = await page.evaluate(() => {
+      const u = Array.from(document.querySelectorAll(
+        'input:not([type="hidden"]):not([type="password"])'
+      )).find(el => el.value);
+      const p = document.querySelector('input[type="password"]');
+      return Boolean(u && p && u.value.length > 0 && p.value.length > 0);
+    });
+
+    if (!entered) {
+      throw new Error('Login form did not retain both entered credentials');
+    }
+
+    state.step = 'Submitting Sparx login';
+    console.log('[STEP]', state.step);
+
+    const loginButton = await page.evaluate(() => {
+      const candidates = Array.from(document.querySelectorAll(
+        'button, input[type="submit"], [role="button"]'
+      ));
+      const btn = candidates.find(el =>
+        /^(log\\s*in|sign\\s*in|continue)$/i.test(
+          (el.innerText || el.value || '').trim()
+        )
+      );
+      if (btn) {
+        btn.click();
+        return true;
       }
-    }
-    await new Promise(r => setTimeout(r, 400));
-    await dismissCookies(page);
+      return false;
+    });
 
-    const passRect = await page.evaluate(() => {
-      const passEl = document.querySelector("input[type=password]");
-      if (!passEl) return null;
-      const r = passEl.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    }).catch(() => null);
-
-    if (passRect) {
-      await realMouseClick(page, passRect.x, passRect.y - 72);
-      await page.evaluate((x, y) => {
-        const el = document.elementFromPoint(x, y);
-        if (el && el.focus) el.focus();
-      }, passRect.x, passRect.y - 72);
-      await new Promise(r => setTimeout(r, 150));
-      await page.keyboard.down("Control");
-      await page.keyboard.press("a");
-      await page.keyboard.up("Control");
-      await page.keyboard.press("Backspace");
-      await page.keyboard.type(username, { delay: 20 });
-
-      await realMouseClick(page, passRect.x, passRect.y);
-      await new Promise(r => setTimeout(r, 150));
-      await page.keyboard.type(password, { delay: 20 });
+    if (!loginButton) {
+      await passwordField.press('Enter');
     }
 
-    await new Promise(r => setTimeout(r, 350));
-    const loginBtnBox = await page.evaluate(() => {
-      const btn = Array.from(document.querySelectorAll("button")).find(b => /^log\s*in$|^sign\s*in$/i.test((b.innerText || "").trim()));
-      if (!btn) return null;
-      const r = btn.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    }).catch(() => null);
-    if (loginBtnBox) {
-      await realMouseClick(page, loginBtnBox.x, loginBtnBox.y);
-    } else {
-      await page.keyboard.press("Enter");
-    }
-    await page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 12000 }).catch(() => {});
+    state.step = 'Waiting for Sparx authentication result';
+
+    await Promise.race([
+      page.waitForNavigation({
+        waitUntil: 'domcontentloaded',
+        timeout: 20000
+      }).catch(() => {}),
+      new Promise(r => setTimeout(r, 5000))
+    ]);
+
+    await new Promise(r => setTimeout(r, 1200));
+
   }
 
   await dismissCookies(page);
