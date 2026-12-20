@@ -383,10 +383,10 @@ let timer;
 const timeoutPromise = new Promise((_, reject) => {
 timer = setTimeout(async () => {
 const pageScan = await page.evaluate(() => (document.body ? document.body.innerText.slice(0, 160).replace(/\s+/g, ' ') : 'Empty')).catch(() => 'Unreadable');
-const err = new Error('Timed out after 35s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
+const err = new Error('Sparx login timed out after 45s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
 err.screenshot = await page.screenshot({ fullPage: false }).catch(() => null);
 reject(err);
-}, 90000);
+}, 45000);
 });
 try {
 await Promise.race([
@@ -410,10 +410,10 @@ let timer;
 const timeoutPromise = new Promise((_, reject) => {
 timer = setTimeout(async () => {
 const pageScan = await page.evaluate(() => (document.body ? document.body.innerText.slice(0, 160).replace(/\s+/g, ' ') : 'Empty')).catch(() => 'Unreadable');
-const err = new Error('Timed out after 35s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
+const err = new Error('Sparx login timed out after 45s at step: ' + state.step + '\nPage scan: ' + pageScan + '');
 err.screenshot = await page.screenshot({ fullPage: false }).catch(() => null);
 reject(err);
-}, 90000);
+}, 45000);
 });
 try {
 await Promise.race([
