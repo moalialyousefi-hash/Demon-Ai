@@ -306,7 +306,7 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await waitForInteractivePage(page,8000);
   }
 
-  // Step 1: School selection (selectschool.sparx-learning.com)
+  // Step 1: School selection
   await onStatus("🔍 Looking for school input (" + page.url().split("?")[0] + ")...");
   const schoolInput = await findVisibleInput(page, [
     "input[placeholder*='school' i]",
@@ -319,36 +319,57 @@ async function loginToReader(page, school, username, password, isMicrosoft, onSt
     await onStatus("🏫 Selecting school (" + school + ")...");
     await dismiss();
     await schoolInput.click({ clickCount: 3 });
-    await page.keyboard.type(school, { delay: 25 });
-    await new Promise(r => setTimeout(r, 1400));
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type(school, { delay: 60 });
+    await new Promise(r => setTimeout(r, 1800));
 
-    // Click the dropdown option (skipping the <input> itself)
+    const target = school.toLowerCase().replace(/[^a-z0-9]/g, "");
     const picked = await page.evaluate((target) => {
-      const t = target.toLowerCase();
-      for (const el of document.querySelectorAll("[role='option'], li, button, a, div[class*='option' i], div[class*='item' i], div[class*='result' i]")) {
-        if (el.tagName === "INPUT" || el.querySelector("input")) continue;
+      const candidates = Array.from(document.querySelectorAll(
+        "[role='option'], li, button, a, [class*='option' i], [class*='result' i]"
+      )).filter(el => {
         const r = el.getBoundingClientRect();
-        const txt = (el.innerText || "").trim().toLowerCase();
-        if (r.width > 20 && r.height > 15 && txt.includes(t) && txt.length < 150) {
-          el.scrollIntoView({ block: "center" });
-          el.click();
-          return true;
-        }
+        const txt = (el.innerText || el.textContent || "").trim();
+        const norm = txt.toLowerCase().replace(/[^a-z0-9]/g, "");
+        return r.width > 20 && r.height > 12 && txt.length < 180 &&
+          norm.includes(target) && !el.querySelector("input");
+      }).sort((a, b) => a.getBoundingClientRect().height - b.getBoundingClientRect().height);
+
+      if (candidates.length) {
+        candidates[0].scrollIntoView({ block: "center" });
+        candidates[0].click();
+        return true;
       }
       return false;
-    }, school).catch(() => false);
+    }, target).catch(() => false);
 
     if (!picked) {
+      await schoolInput.focus().catch(() => {});
       await page.keyboard.press("ArrowDown").catch(() => {});
+      await new Promise(r => setTimeout(r, 500));
       await page.keyboard.press("Enter").catch(() => {});
     }
 
-    await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 700));
+
+    const continueReady = await page.waitForFunction(() => {
+      const buttons = Array.from(document.querySelectorAll("button, input[type='submit']"));
+      return buttons.some(b => {
+        const text = (b.innerText || b.value || "").trim().toLowerCase();
+        return text.includes("continue") && !b.disabled &&
+          b.getAttribute("aria-disabled") !== "true";
+      });
+    }, { timeout: 10000 }).then(() => true).catch(() => false);
+
+    if (!continueReady) {
+      throw new Error("School was typed but Sparx did not enable Continue. Check the school suggestion.");
+    }
+
     await Promise.all([
-      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 8000 }).catch(() => {}),
-      clickText(page, "continue", false).then(ok => ok || clickText(page, "next", false))
+      page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}),
+      clickText(page, "continue", false)
     ]);
-    await new Promise(r => setTimeout(r, 800));
+    await new Promise(r => setTimeout(r, 1000));
   }
 
   if (page.url().includes("selectschool")) {
